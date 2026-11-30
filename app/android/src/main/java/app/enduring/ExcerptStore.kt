@@ -63,6 +63,9 @@ internal interface CalendarDao {
     @Query("SELECT * FROM calendar ORDER BY url IS NOT NULL, name COLLATE NOCASE, id")
     fun observeCalendars(): Flow<List<SavedCalendar>>
 
+    @Query("SELECT * FROM calendar ORDER BY url IS NOT NULL, name COLLATE NOCASE, id LIMIT 1")
+    suspend fun firstCalendar(): SavedCalendar?
+
     @Query("SELECT * FROM calendar WHERE id = :id")
     suspend fun calendar(id: String): SavedCalendar?
 

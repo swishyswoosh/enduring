@@ -35,3 +35,8 @@ dependencies {
     implementation("com.squareup.okio:okio:2.9.0")
     testImplementation("junit:junit:4.13.2")
 }
+
+tasks.withType<Test>().configureEach {
+    inputs.file(layout.projectDirectory.file("src/main/assets/default-calendar.json"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

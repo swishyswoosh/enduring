@@ -129,31 +129,32 @@ private fun CalendarSettings(
     Column(Modifier.selectableGroup()) {
         calendars.forEach { calendar ->
             key(calendar.id) {
+                val isDefault = calendar.id == selectedCalendarId
                 HorizontalDivider()
                 Row(
                     Modifier.fillMaxWidth().selectable(
-                        selected = calendar.id == selectedCalendarId,
+                        selected = isDefault,
                         enabled = !busy,
                         role = Role.RadioButton,
                     ) { selectCalendar(calendar.id) }.heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RadioButton(selected = calendar.id == selectedCalendarId, onClick = null, enabled = !busy)
+                    RadioButton(selected = isDefault, onClick = null, enabled = !busy)
                     Text(
                         calendar.name, Modifier.weight(1f).padding(start = 10.dp),
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    if (calendar.id == DEFAULT_CALENDAR_ID) {
-                        Text("Bundled", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (isDefault) {
+                        Text("Default", color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                if (calendar.id != DEFAULT_CALENDAR_ID) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    if (calendar.url != null) {
                         TextButton(onClick = {
                             editor = CalendarEditor(calendar)
                             dialogError = null
@@ -167,11 +168,11 @@ private fun CalendarSettings(
                                 listMessage = CalendarMessage(calendar.id, "Calendar refreshed.")
                             }
                         }, enabled = !busy) { Text("Refresh now") }
-                        TextButton(onClick = {
-                            removing = calendar
-                            dialogError = null
-                        }, enabled = !busy) { Text("Remove") }
                     }
+                    TextButton(onClick = {
+                        removing = calendar
+                        dialogError = null
+                    }, enabled = !busy && !isDefault) { Text("Remove") }
                 }
                 listMessage?.takeIf { it.calendarId == calendar.id }?.let { message ->
                     CalendarStatus(message.text, message.error, Modifier.padding(bottom = 8.dp))
@@ -211,11 +212,10 @@ private fun CalendarSettings(
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                TextButton(enabled = !busy && calendar.id != latestSelection, onClick = {
                     dialogError = null
                     launchChange(onError = { dialogError = it }) {
                         repository.deleteCalendar(calendar.id)
-                        if (calendar.id == latestSelection) selectCalendar(DEFAULT_CALENDAR_ID)
                         removing = null
                         listMessage = CalendarMessage(null, "Calendar removed.")
                     }

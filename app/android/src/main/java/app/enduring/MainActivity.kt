@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
             var selectedCalendarId by remember { mutableStateOf(preferences.calendarId) }
             val calendars by remember(repository) { repository.observeCalendars() }.collectAsState(initial = emptyList())
             val calendar = calendars.firstOrNull { it.id == selectedCalendarId }
-                ?: calendars.firstOrNull { it.id == DEFAULT_CALENDAR_ID }
+                ?: calendars.firstOrNull()
             var passageTextSize by remember { mutableStateOf(preferences.passageTextSize) }
             val theme = themeSelection.palette(isSystemInDarkTheme())
             val dark = theme.isDark
@@ -81,9 +81,8 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     LaunchedEffect(calendar.id) {
-                        if (selectedCalendarId != calendar.id) {
+                        if (selectedCalendarId != calendar.id && repository.selectCalendar(calendar.id)) {
                             selectedCalendarId = calendar.id
-                            preferences.calendarId = calendar.id
                             refreshEnduringWidgets(this@MainActivity)
                         }
                     }
@@ -100,10 +99,13 @@ class MainActivity : ComponentActivity() {
                             preferences.passageTextSize = it
                             passageTextSize = it
                         },
-                        setCalendar = {
-                            preferences.calendarId = it
-                            selectedCalendarId = it
-                            lifecycleScope.launch { refreshEnduringWidgets(this@MainActivity) }
+                        setCalendar = { id ->
+                            lifecycleScope.launch {
+                                if (repository.selectCalendar(id)) {
+                                    selectedCalendarId = id
+                                    refreshEnduringWidgets(this@MainActivity)
+                                }
+                            }
                         },
                     )
                 }

@@ -109,7 +109,7 @@ private suspend fun loadWidgetExcerpt(context: Context, widgetId: Int, calendarI
     val body = try {
         val repository = CalendarRepository.open(context)
         repository.ensureDefault()
-        val calendar = repository.calendar(calendarId) ?: repository.calendar(DEFAULT_CALENDAR_ID)
+        val calendar = repository.calendar(calendarId) ?: repository.firstCalendar()
         selectedId = calendar?.id ?: DEFAULT_CALENDAR_ID
         calendarName = calendar?.name
         repository.forDate(selectedId, date.monthValue, date.dayOfMonth)?.body?.trim()?.takeIf(String::isNotEmpty)

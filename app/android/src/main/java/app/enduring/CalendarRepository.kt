@@ -19,6 +19,8 @@ class CalendarRepository private constructor(
     private val store: ExcerptStore,
 ) {
     private val dao = store.calendars()
+    private val preferences = EnduringPreferences(context)
+    private val defaultCalendarLock = Mutex()
     // Serialize changes to the same calendar without holding a Room transaction during downloads.
     private val calendarLocks = Array(32) { Mutex() }
     private fun lockFor(id: String): Mutex = calendarLocks[Math.floorMod(id.hashCode(), calendarLocks.size)]
@@ -30,13 +32,18 @@ class CalendarRepository private constructor(
 
     suspend fun ensureDefault() = lockFor(DEFAULT_CALENDAR_ID).withLock {
         if (bundledCalendarReady) return@withLock
+        val saved = dao.calendar(DEFAULT_CALENDAR_ID)
+        if (saved == null && dao.firstCalendar() != null) {
+            // A replacement calendar remains after the user removes the bundled calendar.
+            bundledCalendarReady = true
+            return@withLock
+        }
         val bundled = SavedCalendar(DEFAULT_CALENDAR_ID, "Daily Pause", url = null)
         val entries = withContext(Dispatchers.IO) {
             val text = context.assets.open("default-calendar.json").use { readCalendarText(it) }
             parseCalendarFeed(text).sortedWith(compareBy(CalendarFeedEntry::month, CalendarFeedEntry::day))
         }
         store.withTransaction {
-            val saved = dao.calendar(DEFAULT_CALENDAR_ID)
             if (saved == null) {
                 dao.insertCalendar(bundled)
                 insertExcerpts(DEFAULT_CALENDAR_ID, entries)
@@ -51,6 +58,13 @@ class CalendarRepository private constructor(
     }
 
     suspend fun calendar(id: String): SavedCalendar? = dao.calendar(id)
+
+    suspend fun firstCalendar(): SavedCalendar? = dao.firstCalendar()
+
+    suspend fun selectCalendar(id: String): Boolean = defaultCalendarLock.withLock {
+        if (dao.calendar(id) == null) return@withLock false
+        withContext(Dispatchers.IO) { preferences.saveCalendarId(id) }
+    }
 
     suspend fun addCalendar(name: String, url: String): SavedCalendar {
         val displayName = calendarName(name)
@@ -96,8 +110,13 @@ class CalendarRepository private constructor(
     }
 
     suspend fun deleteCalendar(id: String) {
-        if (id == DEFAULT_CALENDAR_ID) throw CalendarInputException("The bundled calendar cannot be deleted.")
-        lockFor(id).withLock { dao.deleteCalendar(id) }
+        defaultCalendarLock.withLock {
+            val defaultId = preferences.calendarId
+            if (id == defaultId || dao.calendar(defaultId) == null) {
+                throw CalendarInputException("Choose another default calendar before removing this one.")
+            }
+            lockFor(id).withLock { dao.deleteCalendar(id) }
+        }
         notifyWidgets()
     }
 

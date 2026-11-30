@@ -5,9 +5,16 @@ import android.content.Context
 class EnduringPreferences(context: Context) {
     private val settings = context.applicationContext.getSharedPreferences("enduring", Context.MODE_PRIVATE)
 
-    var calendarId: String
+    val calendarId: String
         get() = settings.getString("calendar_id", null) ?: DEFAULT_CALENDAR_ID
-        set(value) { settings.edit().putString("calendar_id", value).apply() }
+
+    fun saveCalendarId(id: String): Boolean {
+        if (id == calendarId) return true
+        val previous = calendarId
+        if (settings.edit().putString("calendar_id", id).commit()) return true
+        settings.edit().putString("calendar_id", previous).apply()
+        return false
+    }
 
     var themeSelection: ThemeSelection
         get() = ThemeSelection.fromPreferences(
