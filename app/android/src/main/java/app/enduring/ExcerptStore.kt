@@ -66,6 +66,9 @@ internal interface CalendarDao {
     @Query("SELECT * FROM calendar WHERE id = :id")
     suspend fun calendar(id: String): SavedCalendar?
 
+    @Query("SELECT month, day, body, citation FROM excerpt WHERE calendarId = :calendarId ORDER BY month, day")
+    suspend fun calendarEntries(calendarId: String): List<CalendarFeedEntry>
+
     @Query("SELECT id FROM calendar WHERE url IS NOT NULL ORDER BY id")
     suspend fun remoteIds(): List<String>
 

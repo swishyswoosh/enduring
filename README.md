@@ -2,7 +2,8 @@
 
 Enduring is an Android app for reading a daily inspirational excerpt. Browse
 by date, search your saved calendars offline, or add a home-screen widget for
-today’s excerpt.
+today’s excerpt. The bundled **Daily Pause** calendar includes an original
+mindfulness prompt for every date and is available offline.
 
 ## Add a calendar
 

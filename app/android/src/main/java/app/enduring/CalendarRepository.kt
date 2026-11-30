@@ -25,17 +25,29 @@ class CalendarRepository private constructor(
 
     fun observeCalendars(): Flow<List<SavedCalendar>> = dao.observeCalendars()
 
+    // The app can ship a revised asset over an existing installation.
+    private var bundledCalendarReady = false
+
     suspend fun ensureDefault() = lockFor(DEFAULT_CALENDAR_ID).withLock {
-        if (dao.calendar(DEFAULT_CALENDAR_ID) == null) {
-            val entries = withContext(Dispatchers.IO) {
-                val text = context.assets.open("default-calendar.json").use { readCalendarText(it) }
-                parseCalendarFeed(text)
-            }
-            store.withTransaction {
-                dao.insertCalendar(SavedCalendar(DEFAULT_CALENDAR_ID, "Test calendar", url = null))
+        if (bundledCalendarReady) return@withLock
+        val bundled = SavedCalendar(DEFAULT_CALENDAR_ID, "Daily Pause", url = null)
+        val entries = withContext(Dispatchers.IO) {
+            val text = context.assets.open("default-calendar.json").use { readCalendarText(it) }
+            parseCalendarFeed(text).sortedWith(compareBy(CalendarFeedEntry::month, CalendarFeedEntry::day))
+        }
+        store.withTransaction {
+            val saved = dao.calendar(DEFAULT_CALENDAR_ID)
+            if (saved == null) {
+                dao.insertCalendar(bundled)
                 insertExcerpts(DEFAULT_CALENDAR_ID, entries)
+            } else {
+                if (saved != bundled) dao.updateCalendar(bundled)
+                if (dao.calendarEntries(DEFAULT_CALENDAR_ID) != entries) {
+                    replaceExcerpts(DEFAULT_CALENDAR_ID, entries)
+                }
             }
         }
+        bundledCalendarReady = true
     }
 
     suspend fun calendar(id: String): SavedCalendar? = dao.calendar(id)
