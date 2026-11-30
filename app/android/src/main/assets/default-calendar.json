@@ -1,0 +1,36 @@
+[
+  {
+    "month": 1,
+    "day": 1,
+    "excerpt": "Begin with one step you can take today.",
+    "citation": "*Enduring test calendar*"
+  },
+  {
+    "month": 2,
+    "day": 29,
+    "excerpt": "An extra day is an invitation to notice what you usually miss."
+  },
+  {
+    "month": 11,
+    "day": 29,
+    "excerpt": "Make time for the work you want to remember.",
+    "citation": "**Enduring test calendar**"
+  },
+  {
+    "month": 11,
+    "day": 30,
+    "excerpt": "Leave enough quiet in the day to hear what matters.",
+    "citation": "[Enduring test citation](https://example.org/) · *Test calendar*"
+  },
+  {
+    "month": 12,
+    "day": 1,
+    "excerpt": "You can begin again with the next useful thing."
+  },
+  {
+    "month": 12,
+    "day": 2,
+    "excerpt": "Attention turns ordinary moments into something worth keeping.",
+    "citation": "*Enduring test calendar*"
+  }
+]

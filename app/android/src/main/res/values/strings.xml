@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Enduring</string>
+    <string name="launcher_app_name">Enduring</string>
+    <string name="widget_name">Today’s excerpt (4 × 4)</string>
+    <string name="widget_name_3x3">Today’s excerpt (3 × 3)</string>
+    <string name="widget_name_3x5">Today’s excerpt (3 × 5)</string>
+    <string name="widget_name_5x5">Today’s excerpt (5 × 5)</string>
+    <string name="widget_loading">Loading today’s excerpt…</string>
+    <string name="widget_no_excerpt">There is no excerpt for today.</string>
+    <string name="widget_preview_more">Open in Enduring to keep reading</string>
+    <string name="widget_read_aloud">Read aloud</string>
+    <string name="widget_speech_starting">Starting the Android voice…</string>
+    <string name="widget_speech_speaking">Reading the excerpt aloud…</string>
+    <string name="widget_speech_finished">Finished reading.</string>
+    <string name="widget_speech_no_excerpt">This excerpt is no longer available.</string>
+    <string name="widget_speech_unavailable">Android couldn’t read this excerpt aloud. Check your text-to-speech settings.</string>
+    <string name="widget_speech_stop">Stop</string>
+    <string name="widget_speech_close">Close</string>
+    <style name="Theme.Enduring.WidgetSpeech">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+    <style name="Theme.Enduring" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FBF3E6</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FBF3E6</item>
+        <item name="android:navigationBarColor">#322016</item>
+        <item name="android:colorAccent">#85501E</item>
+    </style>
+</resources>

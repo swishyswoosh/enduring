@@ -1,0 +1,440 @@
+package app.enduring
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle as DateTextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+
+fun LocalDate.formatDate(skeleton: String, locale: Locale): String =
+    format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale))
+
+@Composable
+private fun LocalDate.shortDate(): String = formatDate("MMMMd", LocalLocale.current.platformLocale)
+
+@Composable
+fun ReaderScreen(
+    repository: CalendarRepository,
+    calendar: SavedCalendar,
+    date: LocalDate,
+    theme: EnduringPalette,
+    passageTextSize: PassageTextSize?,
+    setPassageTextSize: (PassageTextSize?) -> Unit,
+    chooseCalendar: () -> Unit,
+    changeDate: (LocalDate) -> Unit,
+) {
+    val result by key(calendar.id, date) {
+        produceState<Result<Excerpt?>?>(null, repository) {
+            observe({ repository.observeExcerpt(calendar.id, date.monthValue, date.dayOfMonth) }) { value = it }
+        }
+    }
+    val context = LocalContext.current
+    val palette = MaterialTheme.colorScheme
+    val layoutDirection = LocalLayoutDirection.current
+    val onDateChange by rememberUpdatedState(changeDate)
+    Column(
+        Modifier.fillMaxSize()
+            .pointerInput(date, layoutDirection) {
+                var distance = 0f
+                val minimumSwipe = 56.dp.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { distance = 0f },
+                    onDragEnd = {
+                        if (abs(distance) >= minimumSwipe) {
+                            val forward = if (layoutDirection == LayoutDirection.Ltr) distance < 0 else distance > 0
+                            onDateChange(if (forward) date.plusDays(1) else date.minusDays(1))
+                        }
+                    },
+                    onHorizontalDrag = { _, amount -> distance += amount },
+                )
+            }
+            .padding(horizontal = 22.dp),
+    ) {
+        CalendarButton(calendar.name, chooseCalendar)
+        val dateButtonSize = Modifier.size(width = 52.dp, height = 28.dp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { changeDate(date.minusDays(1)) }, modifier = dateButtonSize) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", Modifier.size(18.dp))
+            }
+            Text(date.shortDate(), Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            IconButton(onClick = { changeDate(date.plusDays(1)) }, modifier = dateButtonSize) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day", Modifier.size(18.dp))
+            }
+        }
+        HorizontalDivider(color = palette.primary)
+        val entry = result?.getOrNull()
+        if (entry != null) {
+            key(calendar.id, date) {
+                ReaderPassage(
+                    entry, theme, passageTextSize, setPassageTextSize,
+                    readAloud = {
+                        context.startActivity(
+                            Intent(context, WidgetSpeechActivity::class.java)
+                                .putExtra(ExcerptWidget.CalendarExtra, calendar.id)
+                                .putExtra(ExcerptWidget.DateExtra, date.toString()),
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            if (result == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else Text(if (result?.isFailure == true) "Couldn’t load the excerpt." else "No excerpt for this date.",
+                Modifier.padding(vertical = 20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ReaderPassage(
+    excerpt: Excerpt,
+    theme: EnduringPalette,
+    selectedSize: PassageTextSize?,
+    setSize: (PassageTextSize?) -> Unit,
+    readAloud: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sage = theme == EnduringPalette.Sage
+    val cardPadding = if (sage) 16.dp else 0.dp
+    val verticalPadding = 12.dp
+    val controlsHeight = 48.dp
+    val palette = MaterialTheme.colorScheme
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val width = with(density) { (maxWidth - cardPadding * 2).coerceAtLeast(1.dp).roundToPx() }
+        val height = with(density) {
+            (maxHeight - controlsHeight - (verticalPadding + cardPadding) * 2)
+                .coerceAtLeast(0.dp).roundToPx()
+        }
+        val template = passageTextStyle(theme, PassageTextSize.of(23))
+        val measurer = rememberTextMeasurer()
+        val size = selectedSize ?: remember(excerpt.body, template, width, height, measurer) {
+            fitPassageTextSize { candidate ->
+                val layout = measurer.measure(
+                    text = excerpt.body,
+                    style = template.withPassageTextSize(candidate),
+                    constraints = Constraints(maxWidth = width),
+                )
+                layout.size.height <= height && !layout.didOverflowWidth
+            }
+        }
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                .padding(vertical = verticalPadding)) {
+                Surface(
+                    color = if (sage) Color(0xFFF7F8EE) else palette.surface,
+                    shape = RoundedCornerShape(if (sage) 20.dp else 0.dp),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(cardPadding)) {
+                        SelectionContainer {
+                            Text(excerpt.body, style = template.withPassageTextSize(size))
+                        }
+                        excerpt.citation?.takeIf { it.isNotBlank() }?.let { ExcerptCitation(it) }
+                    }
+                }
+            }
+            Row(
+                Modifier.align(Alignment.CenterHorizontally).height(controlsHeight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = readAloud) {
+                    Icon(painterResource(R.drawable.ic_volume_up), "Read aloud")
+                }
+                PassageSizeControls(selectedSize, size, setSize, compact = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExcerptCitation(markdown: String) {
+    val palette = MaterialTheme.colorScheme
+    val citation = remember(markdown, palette.primary) {
+        val linkStyles = TextLinkStyles(style = SpanStyle(color = palette.primary, textDecoration = TextDecoration.Underline))
+        buildAnnotatedString {
+            citationParts(markdown).forEach { part ->
+                val style = when (part.format) {
+                    CitationFormat.Plain -> SpanStyle()
+                    CitationFormat.Bold -> SpanStyle(fontWeight = FontWeight.Bold)
+                    CitationFormat.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
+                    CitationFormat.BoldItalic -> SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
+                    CitationFormat.Code -> SpanStyle(fontFamily = FontFamily.Monospace)
+                }
+                withStyle(style) {
+                    val url = part.url
+                    if (url == null) append(part.text)
+                    else withLink(LinkAnnotation.Url(url, linkStyles)) { append(part.text) }
+                }
+            }
+        }
+    }
+    SelectionContainer {
+        Text(
+            citation, Modifier.padding(top = 20.dp),
+            color = palette.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+fun CalendarScreen(
+    selected: LocalDate,
+    today: LocalDate,
+    calendar: SavedCalendar,
+    month: LocalDate,
+    chooseCalendar: () -> Unit,
+    changeMonth: (LocalDate) -> Unit,
+    openDate: (LocalDate) -> Unit,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val firstDay = WeekFields.of(locale).firstDayOfWeek
+    val offset = (month.dayOfWeek.value - firstDay.value + 7) % 7
+    val weeks = (offset + month.lengthOfMonth() + 6) / 7
+    val palette = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        CalendarButton(calendar.name, chooseCalendar)
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            IconButton(onClick = { changeMonth(month.minusMonths(1)) }) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month")
+            }
+            Text(month.formatDate("yMMMM", locale), style = MaterialTheme.typography.headlineSmall)
+            IconButton(onClick = { changeMonth(month.plusMonths(1)) }) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month")
+            }
+        }
+        HorizontalDivider(color = palette.primary)
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            repeat(7) { column ->
+                val weekday = DayOfWeek.of((firstDay.value + column - 1) % 7 + 1)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(weekday.getDisplayName(DateTextStyle.NARROW, locale),
+                        Modifier.semantics { contentDescription = weekday.getDisplayName(DateTextStyle.FULL, locale) },
+                        color = palette.onSurfaceVariant)
+                }
+            }
+        }
+        HorizontalDivider()
+        repeat(weeks) { row ->
+            Row(Modifier.fillMaxWidth()) {
+                repeat(7) { column ->
+                    val day = row * 7 + column + 1 - offset
+                    val cellDate = if (day in 1..month.lengthOfMonth()) month.withDayOfMonth(day) else null
+                    val description = cellDate?.formatDate("yMMMMEEEEd", locale)
+                    val cellModifier = if (cellDate == null) Modifier else Modifier
+                        .clickable(role = Role.Button) { openDate(cellDate) }
+                        .semantics { contentDescription = description.orEmpty() }
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp).then(cellModifier), contentAlignment = Alignment.Center) {
+                        if (cellDate != null) {
+                            val active = selected == cellDate
+                            val circle = when {
+                                active -> Modifier.background(palette.primary, CircleShape)
+                                today == cellDate -> Modifier.border(1.dp, palette.primary, CircleShape)
+                                else -> Modifier
+                            }
+                            Box(circle.defaultMinSize(minWidth = 36.dp, minHeight = 36.dp).padding(4.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(day.toString(), color = if (active) palette.onPrimary else palette.onSurface)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(top = 8.dp))
+        TextButton(onClick = { changeMonth(today.withDayOfMonth(1)); openDate(today) },
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)) {
+            Text("Jump to today")
+        }
+    }
+}
+
+@Composable
+fun SearchScreen(
+    repository: CalendarRepository,
+    calendars: List<SavedCalendar>,
+    text: String,
+    calendarId: String?,
+    changeText: (String) -> Unit,
+    changeScope: (String?) -> Unit,
+    selectHit: (SearchHit) -> Unit,
+) {
+    var showScope by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val terms = remember(text) { keywordQuery(text) }
+    val names = remember(calendars) { calendars.associate { it.id to it.name } }
+    val result by key(terms, calendarId) {
+        produceState<Result<List<SearchHit>>?>(null, repository) {
+            if (terms.isNotEmpty()) {
+                delay(150)
+                observe({ repository.observeSearch(text, calendarId) }) { value = it }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        OutlinedTextField(
+            value = text, onValueChange = { changeText(it.take(512)) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Search excerpts") }, singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (text.isNotEmpty()) IconButton(onClick = { changeText("") }) {
+                    Icon(Icons.Filled.Clear, "Clear search")
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        )
+        Spacer(Modifier.height(10.dp))
+        CalendarButton(names[calendarId] ?: "All calendars") { showScope = true }
+        Spacer(Modifier.height(10.dp))
+        val entries = result?.getOrNull()
+        when {
+            terms.isEmpty() -> Text("Enter a keyword.", Modifier.padding(top = 12.dp))
+            result == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            entries == null -> Text("Couldn’t search the excerpts.", Modifier.padding(top = 12.dp))
+            entries.isEmpty() -> Text("No excerpts found.", Modifier.padding(top = 12.dp))
+            else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+                items(entries, key = { it.id }) { hit ->
+                    val label = names[hit.calendarId]
+                    val date = LocalDate.of(2024, hit.month, hit.day)
+                    HorizontalDivider()
+                    Column(Modifier.fillMaxWidth().clickable {
+                        focus.clearFocus()
+                        selectHit(hit)
+                    }.padding(vertical = 14.dp)) {
+                        Text(listOfNotNull(date.shortDate(), label).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(highlight(hit.excerpt, MaterialTheme.colorScheme.secondaryContainer,
+                            MaterialTheme.colorScheme.onSecondaryContainer),
+                            Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        }
+    }
+    if (showScope) CalendarSheet(calendars, calendarId, allowAll = true, dismiss = { showScope = false }) {
+        changeScope(it)
+        showScope = false
+    }
+}
+
+private fun highlight(text: String, color: Color, foreground: Color): AnnotatedString = buildAnnotatedString {
+    snippetParts(text).forEach { part ->
+        if (part.highlighted) withStyle(SpanStyle(color = foreground, background = color)) {
+            append(part.text)
+        } else append(part.text)
+    }
+}
+
+@Composable
+private fun CalendarButton(label: String, choose: () -> Unit) {
+    OutlinedButton(
+        onClick = choose, modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Choose calendar")
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CalendarSheet(
+    calendars: List<SavedCalendar>,
+    selectedId: String?,
+    allowAll: Boolean,
+    dismiss: () -> Unit,
+    choose: (String?) -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp).selectableGroup()) {
+            Text("Choose a calendar", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+            if (allowAll) ChoiceRow("All calendars", selectedId == null) { choose(null) }
+            calendars.forEach { calendar ->
+                ChoiceRow(calendar.name, calendar.id == selectedId) { choose(calendar.id) }
+            }
+        }
+    }
+}
+
+@Composable
+fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    HorizontalDivider()
+    Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick)
+        .heightIn(min = 58.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).padding(end = 10.dp), style = MaterialTheme.typography.titleMedium)
+        RadioButton(selected = selected, onClick = null)
+    }
+}
+
+private suspend fun <T> observe(flow: () -> Flow<T>, publish: (Result<T>) -> Unit) {
+    try {
+        flow().collect { publish(Result.success(it)) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        publish(Result.failure(failure))
+    }
+}

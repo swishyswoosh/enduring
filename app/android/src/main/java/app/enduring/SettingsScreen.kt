@@ -1,0 +1,469 @@
+package app.enduring
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(
+    repository: CalendarRepository,
+    calendars: List<SavedCalendar>,
+    themeSelection: ThemeSelection,
+    selectedCalendarId: String,
+    passageTextSize: PassageTextSize?,
+    setTheme: (EnduringPalette) -> Unit,
+    setPassageTextSize: (PassageTextSize?) -> Unit,
+    setCalendar: (String) -> Unit,
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
+        HorizontalDivider()
+        CalendarSettings(repository, calendars, selectedCalendarId, setCalendar)
+        HorizontalDivider()
+        Column(Modifier.padding(vertical = 6.dp)) {
+            Text("Text Size", style = MaterialTheme.typography.bodyLarge)
+            PassageSizeControls(passageTextSize, passageTextSize ?: PassageTextSize.of(23), setPassageTextSize)
+        }
+        HorizontalDivider()
+        Text("Theme", Modifier.padding(top = 10.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyLarge)
+        Column(
+            Modifier.selectableGroup().padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ThemeRow("Light", listOf(EnduringPalette.Paper, EnduringPalette.Sage), themeSelection.active, setTheme)
+            ThemeRow("Dark", listOf(EnduringPalette.Ink, EnduringPalette.Cobalt), themeSelection.active, setTheme)
+            ThemeTile(
+                label = EnduringPalette.System.label,
+                palettes = listOf(themeSelection.light, themeSelection.dark),
+                selected = themeSelection.active == EnduringPalette.System,
+                modifier = Modifier.fillMaxWidth(),
+            ) { setTheme(EnduringPalette.System) }
+        }
+        HorizontalDivider()
+        AboutSection()
+    }
+}
+
+@Composable
+private fun CalendarSettings(
+    repository: CalendarRepository,
+    calendars: List<SavedCalendar>,
+    selectedCalendarId: String,
+    setCalendar: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var editor by remember { mutableStateOf<CalendarEditor?>(null) }
+    var removing by remember { mutableStateOf<SavedCalendar?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var dialogError by remember { mutableStateOf<String?>(null) }
+    var listMessage by remember { mutableStateOf<CalendarMessage?>(null) }
+    val latestSelection by rememberUpdatedState(selectedCalendarId)
+    val selectCalendar by rememberUpdatedState(setCalendar)
+
+    fun launchChange(onError: (String) -> Unit, change: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                change()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (invalid: CalendarInputException) {
+                onError(invalid.message ?: "Couldn’t update the calendar.")
+            } catch (_: Exception) {
+                onError("Couldn’t update the calendar. Try again.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Calendars", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        TextButton(onClick = {
+            editor = CalendarEditor(null)
+            dialogError = null
+        }, enabled = !busy) {
+            Text("Add calendar")
+        }
+    }
+    Column(Modifier.selectableGroup()) {
+        calendars.forEach { calendar ->
+            key(calendar.id) {
+                HorizontalDivider()
+                Row(
+                    Modifier.fillMaxWidth().selectable(
+                        selected = calendar.id == selectedCalendarId,
+                        enabled = !busy,
+                        role = Role.RadioButton,
+                    ) { selectCalendar(calendar.id) }.heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = calendar.id == selectedCalendarId, onClick = null, enabled = !busy)
+                    Text(
+                        calendar.name, Modifier.weight(1f).padding(start = 10.dp),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (calendar.id == DEFAULT_CALENDAR_ID) {
+                        Text("Bundled", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (calendar.id != DEFAULT_CALENDAR_ID) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = {
+                            editor = CalendarEditor(calendar)
+                            dialogError = null
+                        }, enabled = !busy) { Text("Edit") }
+                        TextButton(onClick = {
+                            listMessage = CalendarMessage(calendar.id, "Refreshing…")
+                            launchChange(
+                                onError = { listMessage = CalendarMessage(calendar.id, it, error = true) },
+                            ) {
+                                repository.refreshCalendar(calendar.id)
+                                listMessage = CalendarMessage(calendar.id, "Calendar refreshed.")
+                            }
+                        }, enabled = !busy) { Text("Refresh now") }
+                        TextButton(onClick = {
+                            removing = calendar
+                            dialogError = null
+                        }, enabled = !busy) { Text("Remove") }
+                    }
+                }
+                listMessage?.takeIf { it.calendarId == calendar.id }?.let { message ->
+                    CalendarStatus(message.text, message.error, Modifier.padding(bottom = 8.dp))
+                }
+            }
+        }
+    }
+    editor?.let { request ->
+        EditCalendarDialog(
+            calendar = request.calendar,
+            busy = busy,
+            error = dialogError,
+            dismiss = { if (!busy) editor = null },
+            save = { name, url ->
+                dialogError = null
+                launchChange(onError = { dialogError = it }) {
+                    val existing = request.calendar
+                    val saved = if (existing == null) {
+                        repository.addCalendar(name, url)
+                    } else {
+                        repository.updateCalendar(existing.id, name, url)
+                    }
+                    editor = null
+                    listMessage = CalendarMessage(saved.id, "Calendar saved.")
+                }
+            },
+        )
+    }
+    removing?.let { calendar ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) removing = null },
+            title = { Text("Remove calendar?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Remove ${calendar.name} and its downloaded excerpts from this device?")
+                    dialogError?.let { CalendarStatus(it, error = true) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    dialogError = null
+                    launchChange(onError = { dialogError = it }) {
+                        repository.deleteCalendar(calendar.id)
+                        if (calendar.id == latestSelection) selectCalendar(DEFAULT_CALENDAR_ID)
+                        removing = null
+                        listMessage = CalendarMessage(null, "Calendar removed.")
+                    }
+                }) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { removing = null }) { Text("Cancel") }
+            },
+        )
+    }
+    listMessage?.takeIf { it.calendarId == null }?.let { message ->
+        CalendarStatus(message.text, message.error, Modifier.padding(bottom = 8.dp))
+    }
+}
+
+private data class CalendarEditor(val calendar: SavedCalendar?)
+
+private data class CalendarMessage(val calendarId: String?, val text: String, val error: Boolean = false)
+
+@Composable
+private fun EditCalendarDialog(
+    calendar: SavedCalendar?,
+    busy: Boolean,
+    error: String?,
+    dismiss: () -> Unit,
+    save: (name: String, url: String) -> Unit,
+) {
+    var name by remember(calendar?.id) { mutableStateOf(calendar?.name.orEmpty()) }
+    var url by remember(calendar?.id) { mutableStateOf(calendar?.url.orEmpty()) }
+    var showUrl by remember(calendar?.id) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(if (calendar == null) "Add calendar" else "Edit calendar") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                    label = { Text("Calendar name") },
+                )
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                    label = { Text("HTTPS feed URL") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                    visualTransformation = if (showUrl) VisualTransformation.None else PasswordVisualTransformation(),
+                )
+                TextButton(
+                    onClick = { showUrl = !showUrl },
+                    enabled = !busy,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(if (showUrl) "Hide URL" else "Show URL")
+                }
+                if (busy) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    CalendarStatus("Saving calendar…")
+                }
+                error?.let { CalendarStatus(it, error = true) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { save(name, url) },
+                enabled = !busy && name.isNotBlank() && url.isNotBlank(),
+            ) { Text("Save calendar") }
+        },
+        dismissButton = {
+            TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+private fun CalendarStatus(text: String, error: Boolean = false, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text,
+        modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = if (error) colors.error else colors.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun AboutSection() {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("About", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Text("Enduring · Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+fun PassageSizeControls(
+    selected: PassageTextSize?,
+    effective: PassageTextSize,
+    setSize: (PassageTextSize?) -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        PassageSizeButton("−", "Decrease text size", effective.fontSize > PassageTextSize.MIN, compact) {
+            setSize(effective.adjustBy(-1))
+        }
+        Box(Modifier.widthIn(min = if (compact) 30.dp else 44.dp), contentAlignment = Alignment.Center) {
+            val size = effective.fontSize
+            Text(
+                size.toString(),
+                Modifier.clearAndSetSemantics {
+                    contentDescription = "Text size $size"
+                    liveRegion = LiveRegionMode.Polite
+                },
+                style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+            )
+        }
+        PassageSizeButton("+", "Increase text size", effective.fontSize < PassageTextSize.MAX, compact) {
+            setSize(effective.adjustBy(1))
+        }
+        FilterChip(
+            selected = selected == null,
+            onClick = { setSize(null) },
+            label = {
+                if (compact) Text("Auto", style = MaterialTheme.typography.labelSmall)
+                else Text("Auto")
+            },
+            modifier = Modifier.padding(start = if (compact) 4.dp else 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun PassageSizeButton(
+    symbol: String,
+    description: String,
+    enabled: Boolean,
+    compact: Boolean,
+    step: () -> Unit,
+) {
+    val currentStep by rememberUpdatedState(step)
+    val outline = IconButtonDefaults.outlinedIconButtonBorder(enabled)
+    OutlinedIconButton(
+        onClick = step,
+        enabled = enabled,
+        border = outline.takeUnless { compact },
+        modifier = Modifier.semantics { contentDescription = description }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                coroutineScope {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            waitForUpOrCancellation(PointerEventPass.Initial)
+                            true
+                        } ?: false
+                        if (!released) {
+                            val repeat = launch {
+                                while (isActive) {
+                                    currentStep()
+                                    delay(100)
+                                }
+                            }
+                            try {
+                                // The hold has already performed the action. Leave taps to the button.
+                                waitForUpOrCancellation(PointerEventPass.Initial)?.consume()
+                            } finally {
+                                repeat.cancel()
+                            }
+                        }
+                    }
+                }
+            },
+    ) {
+        if (compact) {
+            Box(Modifier.size(30.dp).border(outline, CircleShape), contentAlignment = Alignment.Center) {
+                Text(symbol, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyLarge)
+            }
+        } else {
+            Text(symbol, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+@Composable
+private fun ThemeRow(
+    label: String,
+    options: List<EnduringPalette>,
+    selected: EnduringPalette,
+    select: (EnduringPalette) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { option ->
+                ThemeTile(option.label, listOf(option), option == selected, Modifier.weight(1f)) { select(option) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeTile(
+    label: String,
+    palettes: List<EnduringPalette>,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.clip(shape).border(if (selected) 2.dp else 1.dp,
+        if (selected) colors.primary else colors.outline, shape)
+        .selectable(selected, role = Role.RadioButton, onClick = onClick)) {
+        if (selected) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = colors.primary,
+                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(14.dp))
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 16.dp, bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth(.83f).height(36.dp).clip(RoundedCornerShape(7.dp))) {
+                palettes.forEach { palette ->
+                    PreviewPage(themeColors(palette), Modifier.weight(1f))
+                }
+            }
+            Text(label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun PreviewPage(colors: ColorScheme, modifier: Modifier) {
+    Column(modifier.fillMaxHeight().background(colors.surfaceContainer).padding(7.dp),
+        verticalArrangement = Arrangement.SpaceEvenly) {
+        Box(Modifier.fillMaxWidth(.88f).height(4.dp).background(colors.primary, RoundedCornerShape(3.dp)))
+        Box(Modifier.fillMaxWidth().height(2.dp).background(colors.outline, RoundedCornerShape(3.dp)))
+        Box(Modifier.fillMaxWidth(.64f).height(2.dp).background(colors.outline, RoundedCornerShape(3.dp)))
+    }
+}
