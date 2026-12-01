@@ -27,4 +27,7 @@
         <item name="android:navigationBarColor">#322016</item>
         <item name="android:colorAccent">#85501E</item>
     </style>
+    <string name="calendar_image_description">Picture of the day</string>
+    <string name="calendar_image_loading">Loading picture…</string>
+    <string name="calendar_image_unavailable">Picture unavailable.</string>
 </resources>

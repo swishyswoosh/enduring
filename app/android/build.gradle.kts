@@ -20,6 +20,36 @@ android {
     }
 }
 
+abstract class PackageLicenseAssets : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val gpl: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val mitNotice: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun packageLicenses() {
+        val licenses = output.get().asFile.resolve("licenses")
+        gpl.get().asFile.copyTo(licenses.resolve("GPL-3.0.txt"), overwrite = true)
+        mitNotice.get().asFile.copyTo(licenses.resolve("MIT.txt"), overwrite = true)
+    }
+}
+
+val packageLicenseAssets = tasks.register<PackageLicenseAssets>("packageLicenseAssets") {
+    gpl.set(rootProject.layout.projectDirectory.file("LICENSE"))
+    mitNotice.set(rootProject.layout.projectDirectory.file("LICENSES/MIT.txt"))
+    output.set(layout.buildDirectory.dir("generated/licenseAssets"))
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(packageLicenseAssets, PackageLicenseAssets::output)
+}
+
 dependencies {
     implementation("app.enduring:shared")
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))

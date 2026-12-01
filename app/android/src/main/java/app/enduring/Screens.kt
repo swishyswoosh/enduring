@@ -1,6 +1,7 @@
 package app.enduring
 
 import android.content.Intent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,14 +28,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -155,8 +161,36 @@ private fun ReaderPassage(
     readAloud: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val imageUrl = excerpt.imageUrl
+    val picture by key(context, imageUrl) {
+        produceState<ReaderPicture?>(null) {
+            if (imageUrl != null) {
+                val bitmap = CalendarImages.load(context, imageUrl, CalendarImages.READER_MAX_DIMENSION)
+                value = ReaderPicture(bitmap?.asImageBitmap())
+            }
+        }
+    }
+    val image = picture?.image
+    if (excerpt.body.isBlank()) {
+        Box(modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            when {
+                image != null -> Image(
+                    image, contentDescription = stringResource(R.string.calendar_image_description),
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                )
+                imageUrl != null && picture == null -> {
+                    val loadingLabel = stringResource(R.string.calendar_image_loading)
+                    CircularProgressIndicator(Modifier.semantics { contentDescription = loadingLabel })
+                }
+                else -> Text(stringResource(R.string.calendar_image_unavailable))
+            }
+        }
+        return
+    }
+
     val sage = theme == EnduringPalette.Sage
-    val cardPadding = if (sage) 16.dp else 0.dp
+    val cardPadding = if (sage || image != null) 16.dp else 0.dp
     val verticalPadding = 12.dp
     val controlsHeight = 48.dp
     val palette = MaterialTheme.colorScheme
@@ -179,18 +213,37 @@ private fun ReaderPassage(
                 layout.size.height <= height && !layout.didOverflowWidth
             }
         }
+        val shape = RoundedCornerShape(if (sage) 20.dp else 0.dp)
+        val viewport = if (image != null) Modifier.padding(vertical = verticalPadding).clip(shape) else Modifier
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-                .padding(vertical = verticalPadding)) {
-                Surface(
-                    color = if (sage) Color(0xFFF7F8EE) else palette.surface,
-                    shape = RoundedCornerShape(if (sage) 20.dp else 0.dp),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(cardPadding)) {
-                        SelectionContainer {
-                            Text(excerpt.body, style = template.withPassageTextSize(size))
+            Box(Modifier.fillMaxWidth().weight(1f).then(viewport)) {
+                if (image != null) {
+                    Image(image, contentDescription = null, modifier = Modifier.matchParentSize(),
+                        contentScale = ContentScale.Crop)
+                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.64f)))
+                }
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(vertical = if (image == null) verticalPadding else 0.dp)) {
+                    Surface(
+                        color = when {
+                            image != null -> Color.Transparent
+                            sage -> Color(0xFFF7F8EE)
+                            else -> palette.surface
+                        },
+                        shape = shape,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(cardPadding)) {
+                            SelectionContainer {
+                                Text(
+                                    excerpt.body,
+                                    color = if (image != null) Color.White else Color.Unspecified,
+                                    style = template.withPassageTextSize(size),
+                                )
+                            }
+                            excerpt.citation?.takeIf { it.isNotBlank() }?.let {
+                                ExcerptCitation(it, onImage = image != null)
+                            }
                         }
-                        excerpt.citation?.takeIf { it.isNotBlank() }?.let { ExcerptCitation(it) }
                     }
                 }
             }
@@ -207,11 +260,14 @@ private fun ReaderPassage(
     }
 }
 
+private data class ReaderPicture(val image: ImageBitmap?)
+
 @Composable
-private fun ExcerptCitation(markdown: String) {
+private fun ExcerptCitation(markdown: String, onImage: Boolean) {
     val palette = MaterialTheme.colorScheme
-    val citation = remember(markdown, palette.primary) {
-        val linkStyles = TextLinkStyles(style = SpanStyle(color = palette.primary, textDecoration = TextDecoration.Underline))
+    val linkColor = if (onImage) Color(0xFFD5EBFF) else palette.primary
+    val citation = remember(markdown, linkColor) {
+        val linkStyles = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
         buildAnnotatedString {
             citationParts(markdown).forEach { part ->
                 val style = when (part.format) {
@@ -232,7 +288,8 @@ private fun ExcerptCitation(markdown: String) {
     SelectionContainer {
         Text(
             citation, Modifier.padding(top = 20.dp),
-            color = palette.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+            color = if (onImage) Color(0xFFF1F5F9) else palette.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
         )
     }
 }

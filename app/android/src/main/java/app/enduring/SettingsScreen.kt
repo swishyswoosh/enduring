@@ -92,6 +92,8 @@ private fun CalendarSettings(
     var busy by remember { mutableStateOf(false) }
     var dialogError by remember { mutableStateOf<String?>(null) }
     var listMessage by remember { mutableStateOf<CalendarMessage?>(null) }
+    val refreshFailures by remember(repository) { repository.observeRefreshFailures() }
+        .collectAsState(initial = emptyList())
     val latestSelection by rememberUpdatedState(selectedCalendarId)
     val selectCalendar by rememberUpdatedState(setCalendar)
 
@@ -130,6 +132,10 @@ private fun CalendarSettings(
         calendars.forEach { calendar ->
             key(calendar.id) {
                 val isDefault = calendar.id == selectedCalendarId
+                val updateUrl = calendar.updateUrl()
+                val updatesPaused = refreshFailures.any {
+                    it.calendarId == calendar.id && it.blocksUpdates(updateUrl)
+                }
                 HorizontalDivider()
                 Row(
                     Modifier.fillMaxWidth().selectable(
@@ -159,23 +165,33 @@ private fun CalendarSettings(
                             editor = CalendarEditor(calendar)
                             dialogError = null
                         }, enabled = !busy) { Text("Edit") }
+                    }
+                    if (updatesPaused) {
                         TextButton(onClick = {
-                            listMessage = CalendarMessage(calendar.id, "Refreshing…")
                             launchChange(
                                 onError = { listMessage = CalendarMessage(calendar.id, it, error = true) },
                             ) {
-                                repository.refreshCalendar(calendar.id)
-                                listMessage = CalendarMessage(calendar.id, "Calendar refreshed.")
+                                repository.enableCalendarUpdates(calendar.id)
+                                listMessage = CalendarMessage(calendar.id, "Updates enabled.")
                             }
-                        }, enabled = !busy) { Text("Refresh now") }
+                        }, enabled = !busy) { Text("Enable updates") }
+
                     }
                     TextButton(onClick = {
                         removing = calendar
                         dialogError = null
                     }, enabled = !busy && !isDefault) { Text("Remove") }
                 }
-                listMessage?.takeIf { it.calendarId == calendar.id }?.let { message ->
-                    CalendarStatus(message.text, message.error, Modifier.padding(bottom = 8.dp))
+                if (updatesPaused) {
+                    CalendarStatus(
+                        "Updates paused after repeated failures. Verify the source before enabling updates.",
+                        error = true,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                } else {
+                    listMessage?.takeIf { it.calendarId == calendar.id }?.let { message ->
+                        CalendarStatus(message.text, message.error, Modifier.padding(bottom = 8.dp))
+                    }
                 }
             }
         }
@@ -268,7 +284,7 @@ private fun EditCalendarDialog(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
                     singleLine = true,
-                    label = { Text("HTTPS feed URL") },
+                    label = { Text("Calendar URL") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                     visualTransformation = if (showUrl) VisualTransformation.None else PasswordVisualTransformation(),
                 )

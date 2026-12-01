@@ -7,12 +7,15 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -22,7 +25,9 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -36,6 +41,7 @@ import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
@@ -80,8 +86,16 @@ class ExcerptWidget : GlanceAppWidget() {
                 if (current == null) {
                     Text(context.getString(R.string.widget_loading), style = TextStyle(color = colors.text))
                 } else {
-                    ExcerptCard(current, colors, context.getString(R.string.widget_read_aloud),
-                        context.getString(R.string.widget_no_excerpt), context.getString(R.string.widget_preview_more))
+                    val imageUrl = current.imageUrl
+                    val picture by key(imageUrl) {
+                        produceState(WidgetPicture(loading = imageUrl != null)) {
+                            if (imageUrl != null) {
+                                val bitmap = CalendarImages.load(context, imageUrl, CalendarImages.WIDGET_MAX_DIMENSION)
+                                value = WidgetPicture(bitmap)
+                            }
+                        }
+                    }
+                    ExcerptCard(current, picture, colors)
                 }
             }
         }
@@ -106,13 +120,13 @@ private suspend fun loadWidgetExcerpt(context: Context, widgetId: Int, calendarI
     val date = LocalDate.now()
     var selectedId = calendarId
     var calendarName: String? = null
-    val body = try {
+    val excerpt = try {
         val repository = CalendarRepository.open(context)
         repository.ensureDefault()
         val calendar = repository.calendar(calendarId) ?: repository.firstCalendar()
         selectedId = calendar?.id ?: DEFAULT_CALENDAR_ID
         calendarName = calendar?.name
-        repository.forDate(selectedId, date.monthValue, date.dayOfMonth)?.body?.trim()?.takeIf(String::isNotEmpty)
+        repository.forDate(selectedId, date.monthValue, date.dayOfMonth)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (failure: Exception) {
@@ -131,20 +145,24 @@ private suspend fun loadWidgetExcerpt(context: Context, widgetId: Int, calendarI
         action = ExcerptWidget.OpenAction
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
+    val body = excerpt?.body?.trim()?.takeIf(String::isNotEmpty)
     val speech = body?.let {
         open(WidgetSpeechActivity::class.java, "speech").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     val dateLabel = date.formatDate("MMMMd", context.resources.configuration.locales[0])
-    return WidgetExcerpt(dateLabel, calendarName, body?.let(::widgetExcerptPreview), launch, speech)
+    return WidgetExcerpt(dateLabel, calendarName, body?.let(::widgetExcerptPreview), excerpt?.imageUrl, launch, speech)
 }
 
 private data class WidgetExcerpt(
     val dateLabel: String,
     val calendarName: String?,
     val preview: WidgetExcerptPreview?,
+    val imageUrl: String?,
     val launch: Intent,
     val speech: Intent?,
 )
+
+private data class WidgetPicture(val bitmap: Bitmap? = null, val loading: Boolean = false)
 
 private data class WidgetColors(
     val surface: ColorProvider,
@@ -153,13 +171,8 @@ private data class WidgetColors(
 )
 
 @Composable
-private fun ExcerptCard(
-    entry: WidgetExcerpt,
-    colors: WidgetColors,
-    readAloudLabel: String,
-    emptyLabel: String,
-    moreLabel: String,
-) {
+private fun ExcerptCard(entry: WidgetExcerpt, picture: WidgetPicture, colors: WidgetColors) {
+    val context = LocalContext.current
     val openExcerpt = actionStartActivity(entry.launch)
     val compact = LocalSize.current.width < 220.dp
     val sidePadding = if (compact) 12.dp else 16.dp
@@ -180,7 +193,7 @@ private fun ExcerptCard(
             entry.speech?.let { speech ->
                 Image(
                     ImageProvider(R.drawable.ic_volume_up),
-                    readAloudLabel,
+                    context.getString(R.string.widget_read_aloud),
                     GlanceModifier.size(42.dp).clickable(actionStartActivity(speech)).padding(10.dp),
                     colorFilter = ColorFilter.tint(colors.text),
                 )
@@ -193,22 +206,62 @@ private fun ExcerptCard(
                 maxLines = 2,
             )
         }
-        LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
-            item {
-                Text(
-                    entry.preview?.text ?: emptyLabel,
-                    GlanceModifier.fillMaxWidth().clickable(openExcerpt),
-                    style = TextStyle(color = colors.text, fontSize = bodySize, fontFamily = FontFamily.Serif),
-                )
-            }
-            if (entry.preview?.truncated == true) {
-                item {
-                    Text(
-                        moreLabel,
-                        GlanceModifier.fillMaxWidth().clickable(openExcerpt).padding(vertical = 7.dp),
-                        style = TextStyle(color = colors.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+        val bitmap = picture.bitmap
+        if (bitmap != null || (entry.preview == null && entry.imageUrl != null)) {
+            Box(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                val pictureOnly = entry.preview == null
+                if (bitmap != null) {
+                    Image(
+                        ImageProvider(bitmap),
+                        contentDescription = if (pictureOnly) context.getString(R.string.calendar_image_description) else null,
+                        modifier = if (pictureOnly) GlanceModifier.fillMaxSize().clickable(openExcerpt)
+                            else GlanceModifier.fillMaxSize(),
+                        contentScale = if (pictureOnly) ContentScale.Fit else ContentScale.Crop,
                     )
                 }
+                if (!pictureOnly) {
+                    WidgetExcerptText(
+                        entry.preview,
+                        openExcerpt,
+                        colors.copy(text = ColorProvider(Color.White), secondaryText = ColorProvider(Color.White)),
+                        bodySize,
+                        GlanceModifier.fillMaxSize().background(Color.Black.copy(alpha = 0.68f)),
+                    )
+                } else if (bitmap == null) {
+                    val label = if (picture.loading) R.string.calendar_image_loading else R.string.calendar_image_unavailable
+                    Text(context.getString(label), GlanceModifier.clickable(openExcerpt), style = TextStyle(color = colors.text))
+                }
+            }
+        } else {
+            WidgetExcerptText(entry.preview, openExcerpt, colors, bodySize, GlanceModifier.fillMaxWidth().defaultWeight())
+        }
+    }
+}
+
+@Composable
+private fun WidgetExcerptText(
+    preview: WidgetExcerptPreview?,
+    openExcerpt: Action,
+    colors: WidgetColors,
+    bodySize: TextUnit,
+    modifier: GlanceModifier,
+) {
+    val context = LocalContext.current
+    LazyColumn(modifier) {
+        item {
+            Text(
+                preview?.text ?: context.getString(R.string.widget_no_excerpt),
+                GlanceModifier.fillMaxWidth().clickable(openExcerpt),
+                style = TextStyle(color = colors.text, fontSize = bodySize, fontFamily = FontFamily.Serif),
+            )
+        }
+        if (preview?.truncated == true) {
+            item {
+                Text(
+                    context.getString(R.string.widget_preview_more),
+                    GlanceModifier.fillMaxWidth().clickable(openExcerpt).padding(vertical = 7.dp),
+                    style = TextStyle(color = colors.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                )
             }
         }
     }
