@@ -14,17 +14,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 const val DEFAULT_CALENDAR_ID = "bundled"
-private const val BUNDLED_CALENDAR_UPDATE_URL_PLACEHOLDER = "https://enduring.invalid/Mindfulness.json"
-
-// Replace this value with the public HTTPS URL to the calendar JSON when it is published.
-private const val BUNDLED_CALENDAR_UPDATE_URL = BUNDLED_CALENDAR_UPDATE_URL_PLACEHOLDER
-
-internal fun SavedCalendar.updateUrl(configuredBundledUrl: String = BUNDLED_CALENDAR_UPDATE_URL): String? =
-    if (id == DEFAULT_CALENDAR_ID) {
-        configuredBundledUrl.takeUnless { it == BUNDLED_CALENDAR_UPDATE_URL_PLACEHOLDER }
-    } else {
-        url
-    }
 
 internal fun shouldInstallBundledFeed(assetVersion: Long?, downloaded: CalendarFeedState?): Boolean =
     downloaded == null || (assetVersion != null && assetVersion > (downloaded.version ?: 0))
@@ -127,17 +116,21 @@ class CalendarRepository private constructor(
     private suspend fun refreshCalendar(id: String) {
         val changed = lockFor(id).withLock {
             val calendar = dao.calendar(id) ?: throw CalendarInputException("This calendar no longer exists.")
-            val url = calendar.updateUrl() ?: throw CalendarInputException("This calendar has no update URL.")
+            val url = calendar.url
             val failure = dao.refreshFailure(id)
             if (failure?.blocksUpdates(url) == true) throw updatesPaused()
             if (!hasNetwork()) throw CalendarInputException("Connect to the internet to check for updates.")
 
             val previous = dao.feedState(id)
-            val endpoint = validateCalendarUrl(url, allowHttp = calendar.url != null)
             val downloaded = try {
-                downloadCalendar(endpoint, validators = previous?.validators)
+                if (id == DEFAULT_CALENDAR_ID) {
+                    downloadMindfulness(validators = previous?.validators)
+                } else {
+                    val endpoint = validateCalendarUrl(url ?: throw CalendarInputException("This calendar has no update URL."))
+                    downloadCalendar(endpoint, validators = previous?.validators)
+                }
             } catch (invalid: CalendarInputException) {
-                if (calendar.url != null && hasNetwork()) {
+                if (url != null && hasNetwork()) {
                     val next = nextRefreshFailure(id, calendarResourceKey(url), failure, System.currentTimeMillis())
                     dao.saveRefreshFailure(next)
                     if (next.isPaused) throw updatesPaused()
@@ -156,7 +149,7 @@ class CalendarRepository private constructor(
 
     internal suspend fun enableCalendarUpdates(id: String) = lockFor(id).withLock {
         val calendar = dao.calendar(id) ?: throw CalendarInputException("This calendar no longer exists.")
-        if (dao.refreshFailure(id)?.blocksUpdates(calendar.updateUrl()) == true) {
+        if (dao.refreshFailure(id)?.blocksUpdates(calendar.url) == true) {
             dao.clearRefreshFailure(id)
         }
     }
@@ -191,7 +184,7 @@ class CalendarRepository private constructor(
     internal suspend fun refreshRemoteCalendars() {
         val remoteIds = dao.remoteIds()
         val bundled = dao.calendar(DEFAULT_CALENDAR_ID)
-        val ids = if (bundled?.updateUrl() != null) remoteIds + bundled.id else remoteIds
+        val ids = if (bundled != null) remoteIds + bundled.id else remoteIds
         for (id in ids) {
             try {
                 refreshCalendar(id)

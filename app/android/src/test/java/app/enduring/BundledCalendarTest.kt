@@ -9,16 +9,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BundledCalendarTest {
-    @Test fun bundledUpdateUrlIsDisabledUntilConfigured() {
-        val bundled = SavedCalendar(DEFAULT_CALENDAR_ID, "Mindfulness", null)
-        val imported = SavedCalendar("imported", "Other calendar", "https://calendars.example.org/other.json")
-        val updateUrl = "https://calendars.example.org/mindfulness.json"
-
-        assertEquals(null, bundled.updateUrl("https://enduring.invalid/Mindfulness.json"))
-        assertEquals(updateUrl, bundled.updateUrl(updateUrl))
-        assertEquals(imported.url, imported.updateUrl(updateUrl))
-    }
-
     @Test fun cachedDownloadRemainsUnlessAppShipsANewerVersionedFeed() {
         assertEquals(true, shouldInstallBundledFeed(null, null))
         assertEquals(false, shouldInstallBundledFeed(null, CalendarFeedState(DEFAULT_CALENDAR_ID, null, null)))

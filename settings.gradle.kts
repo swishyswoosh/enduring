@@ -15,4 +15,3 @@ dependencyResolutionManagement {
 rootProject.name = "Enduring"
 include(":app")
 project(":app").projectDir = file("app/android")
-includeBuild("shared")

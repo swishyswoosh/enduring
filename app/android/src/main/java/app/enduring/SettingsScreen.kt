@@ -132,9 +132,8 @@ private fun CalendarSettings(
         calendars.forEach { calendar ->
             key(calendar.id) {
                 val isDefault = calendar.id == selectedCalendarId
-                val updateUrl = calendar.updateUrl()
                 val updatesPaused = refreshFailures.any {
-                    it.calendarId == calendar.id && it.blocksUpdates(updateUrl)
+                    it.calendarId == calendar.id && it.blocksUpdates(calendar.url)
                 }
                 HorizontalDivider()
                 Row(

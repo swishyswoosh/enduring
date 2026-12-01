@@ -218,10 +218,61 @@ internal suspend fun downloadCalendar(
 
 private data class CompletedDownload(val calendar: DownloadedCalendar?)
 
+private const val MINDFULNESS_REPOSITORY_ID = 1478838228L
+private const val MINDFULNESS_OWNER_ID = 5091566L
+private const val MINDFULNESS_REPOSITORY = "https://api.github.com/repositories/$MINDFULNESS_REPOSITORY_ID"
+private const val MINDFULNESS_FEED =
+    "$MINDFULNESS_REPOSITORY/contents/data/calendars/Mindfulness/Mindfulness.json?ref=main"
+
+internal suspend fun downloadMindfulness(
+    validators: CalendarValidators? = null,
+    client: OkHttpClient = feedClient,
+): DownloadedCalendar? {
+    val result = withTimeoutOrNull(TOTAL_DOWNLOAD_MILLIS) {
+        verifyMindfulnessRepository(client)
+        val calendar = requestCalendar(
+            URI(MINDFULNESS_FEED), client, validators,
+            allowRedirects = false,
+            accept = "application/vnd.github.raw+json",
+        )
+        verifyMindfulnessRepository(client)
+        CompletedDownload(calendar)
+    } ?: throw CalendarInputException("The Mindfulness update timed out.")
+    return result.calendar
+}
+
+private suspend fun verifyMindfulnessRepository(client: OkHttpClient) {
+    val request = Request.Builder().url(MINDFULNESS_REPOSITORY)
+        .cacheControl(CacheControl.FORCE_NETWORK)
+        .header("Accept", "application/vnd.github+json")
+        .build()
+    val metadata = try {
+        client.newCall(request).readResponse { response ->
+            val body = response.body
+            if (response.code != 200 || response.request.url != request.url || body == null) {
+                throw CalendarInputException("Could not verify the Mindfulness repository.")
+            }
+            Json.parseToJsonElement(readCalendarText(body.byteStream())) as? JsonObject
+        }
+    } catch (_: IOException) {
+        throw CalendarInputException("Could not verify the Mindfulness repository.")
+    } catch (_: SerializationException) {
+        throw CalendarInputException("Could not verify the Mindfulness repository.")
+    }
+    val owner = metadata?.get("owner") as? JsonObject
+    if (metadata?.get("id") != JsonPrimitive(MINDFULNESS_REPOSITORY_ID) ||
+        owner?.get("id") != JsonPrimitive(MINDFULNESS_OWNER_ID)
+    ) {
+        throw CalendarInputException("The Mindfulness repository or owner could not be verified.")
+    }
+}
+
 private suspend fun requestCalendar(
     url: URI,
     client: OkHttpClient,
     validators: CalendarValidators?,
+    allowRedirects: Boolean = true,
+    accept: String = "application/json, text/json;q=0.9, text/plain;q=0.8",
 ): DownloadedCalendar? {
     var destination = url
     try {
@@ -229,7 +280,7 @@ private suspend fun requestCalendar(
             val resourceKey = calendarResourceKey(destination.toASCIIString())
             val request = Request.Builder().url(destination.toASCIIString())
                 .cacheControl(CacheControl.FORCE_NETWORK)
-                .header("Accept", "application/json, text/json;q=0.9, text/plain;q=0.8")
+                .header("Accept", accept)
                 .apply {
                     // A redirect can point to a different edition or release.
                     if (validators?.resourceKey == resourceKey) {
@@ -240,6 +291,9 @@ private suspend fun requestCalendar(
                     }
                 }.build()
             val response = client.newCall(request).readResponse { response ->
+                if (!allowRedirects && response.request.url != request.url) {
+                    throw CalendarInputException("The Mindfulness feed redirected unexpectedly.")
+                }
                 when (val status = response.code) {
                     200 -> {
                         val body = response.body ?: throw CalendarInputException("The calendar response is empty.")
@@ -256,6 +310,7 @@ private suspend fun requestCalendar(
                         DownloadResponse.Unchanged
                     }
                     301, 302, 303, 307, 308 -> {
+                        if (!allowRedirects) throw CalendarInputException("The Mindfulness feed redirected unexpectedly.")
                         if (hop == MAX_REDIRECTS) throw CalendarInputException("The calendar server redirected too many times.")
                         DownloadResponse.Redirect(calendarRedirect(destination, response.header("Location")))
                     }

@@ -103,6 +103,83 @@ class CalendarFeedTest {
         assertEquals(2L, next.feed.version)
     }
 
+    @Test fun mindfulnessDownloadsOnlyFromThePinnedRepository() = runBlocking {
+        val requests = mutableListOf<Request>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            requests.add(request)
+            when (request.url.encodedPath) {
+                "/repositories/1478838228" -> response(request, 200, """{"id":1478838228,"owner":{"id":5091566}}""").build()
+                else -> response(request, 200, """[{"month":1,"day":1,"excerpt":"An update."}]""").build()
+            }
+        }.build()
+
+        assertEquals("An update.", downloadMindfulness(client = client)?.feed?.entries?.single()?.body)
+        assertEquals(listOf(
+            "https://api.github.com/repositories/1478838228",
+            "https://api.github.com/repositories/1478838228/contents/data/calendars/Mindfulness/Mindfulness.json?ref=main",
+            "https://api.github.com/repositories/1478838228",
+        ), requests.map { it.url.toString() })
+        assertEquals("application/vnd.github.raw+json", requests[1].header("Accept"))
+    }
+
+    @Test fun mindfulnessRejectsAnUnpinnedRepositoryOrOwnerBeforeFetchingContent() = runBlocking {
+        for (metadata in listOf(
+            """{"id":123,"owner":{"id":5091566}}""",
+            """{"id":1478838228,"owner":{"id":123}}""",
+        )) {
+            var calls = 0
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                calls++
+                response(chain.request(), 200, metadata).build()
+            }.build()
+            try {
+                downloadMindfulness(client = client)
+                throw AssertionError("Expected the GitHub identity check to fail")
+            } catch (_: CalendarInputException) {
+                assertEquals(1, calls)
+            }
+        }
+    }
+
+    @Test fun mindfulnessDoesNotFollowContentRedirects() = runBlocking {
+        var calls = 0
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            calls++
+            if (calls == 1) {
+                response(request, 200, """{"id":1478838228,"owner":{"id":5091566}}""").build()
+            } else {
+                response(request, 302).header("Location", "https://other.example.test/feed.json").build()
+            }
+        }.build()
+        try {
+            downloadMindfulness(client = client)
+            throw AssertionError("Expected the GitHub content redirect to be rejected")
+        } catch (_: CalendarInputException) {
+            assertEquals(2, calls)
+        }
+    }
+
+    @Test fun mindfulnessRejectsAnOwnerChangeDuringDownload() = runBlocking {
+        var calls = 0
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val body = when (++calls) {
+                1 -> """{"id":1478838228,"owner":{"id":5091566}}"""
+                2 -> """[{"month":1,"day":1,"excerpt":"Untrusted update."}]"""
+                else -> """{"id":1478838228,"owner":{"id":123}}"""
+            }
+            response(request, 200, body).build()
+        }.build()
+        try {
+            downloadMindfulness(client = client)
+            throw AssertionError("Expected the GitHub owner change to invalidate the update")
+        } catch (_: CalendarInputException) {
+            assertEquals(3, calls)
+        }
+    }
+
     private fun response(request: Request, code: Int, body: String = "") = Response.Builder()
         .request(request).protocol(Protocol.HTTP_1_1).code(code).message("Fixture").body(body.toResponseBody())
 
