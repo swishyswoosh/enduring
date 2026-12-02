@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.util.Log
+import android.util.SizeF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -17,6 +19,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.BundleCompat
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.ColorFilter
@@ -31,6 +34,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.lazy.LazyColumn
@@ -48,6 +52,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.wrapContentHeight
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -88,10 +93,23 @@ class ExcerptWidget : GlanceAppWidget() {
                     Text(context.getString(R.string.widget_loading), style = TextStyle(color = colors.text))
                 } else {
                     val imageUrl = current.imageUrl
-                    val picture by key(imageUrl) {
+                    val display = context.resources.displayMetrics
+                    val sizeCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        BundleCompat.getParcelableArrayList(
+                            LocalAppWidgetOptions.current,
+                            AppWidgetManager.OPTION_APPWIDGET_SIZES,
+                            SizeF::class.java,
+                        ).orEmpty().distinct().size
+                    } else 0
+                    val imageLimit = widgetImageLimit(
+                        display.widthPixels,
+                        display.heightPixels,
+                        sizeCount,
+                    )
+                    val picture by key(imageUrl, imageLimit) {
                         produceState(WidgetPicture(loading = imageUrl != null)) {
                             if (imageUrl != null) {
-                                val bitmap = CalendarImages.load(context, imageUrl, CalendarImages.WIDGET_MAX_DIMENSION)
+                                val bitmap = CalendarImages.load(context, imageUrl, imageLimit)
                                 value = WidgetPicture(bitmap)
                             }
                         }
@@ -221,35 +239,34 @@ private fun ExcerptCard(
             )
         }
         val bitmap = picture.bitmap
-        if (bitmap != null || (entry.preview == null && entry.imageUrl != null)) {
-            Box(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                val pictureOnly = entry.preview == null
-                if (bitmap != null) {
-                    Image(
-                        ImageProvider(bitmap),
-                        contentDescription = if (pictureOnly) context.getString(R.string.calendar_image_description) else null,
-                        modifier = if (pictureOnly) GlanceModifier.fillMaxSize().clickable(openExcerpt)
-                            else GlanceModifier.fillMaxSize(),
-                        contentScale = if (pictureOnly) ContentScale.Fit else ContentScale.Crop,
-                    )
-                }
-                if (!pictureOnly) {
-                    WidgetExcerptText(
-                        entry.preview,
-                        openExcerpt,
-                        colors.copy(text = backdropColors.text, secondaryText = backdropColors.text),
-                        bodySize,
-                        GlanceModifier.fillMaxSize().padding(horizontal = 4.dp),
-                        textRow = GlanceModifier.fillMaxWidth().background(backdropColors.mask)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                    )
-                } else if (bitmap == null) {
-                    val label = if (picture.loading) R.string.calendar_image_loading else R.string.calendar_image_unavailable
-                    Text(context.getString(label), GlanceModifier.clickable(openExcerpt), style = TextStyle(color = colors.text))
-                }
+        val pictureOnly = entry.preview == null && entry.imageUrl != null
+        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+            if (bitmap != null) {
+                Image(
+                    ImageProvider(bitmap),
+                    contentDescription = if (pictureOnly) context.getString(R.string.calendar_image_description) else null,
+                    modifier = if (pictureOnly) GlanceModifier.fillMaxSize().clickable(openExcerpt)
+                        else GlanceModifier.fillMaxSize(),
+                    contentScale = if (pictureOnly) ContentScale.Fit else ContentScale.Crop,
+                )
             }
-        } else {
-            WidgetExcerptText(entry.preview, openExcerpt, colors, bodySize, GlanceModifier.fillMaxWidth().defaultWeight())
+            if (pictureOnly && bitmap == null) {
+                val label = if (picture.loading) R.string.calendar_image_loading else R.string.calendar_image_unavailable
+                Text(context.getString(label), GlanceModifier.clickable(openExcerpt), style = TextStyle(color = colors.text))
+            }
+            if (!pictureOnly) {
+                val viewport = GlanceModifier.fillMaxWidth().wrapContentHeight()
+                val row = GlanceModifier.fillMaxWidth()
+                WidgetExcerptText(
+                    entry.preview,
+                    openExcerpt,
+                    if (bitmap == null) colors else colors.copy(text = backdropColors.text, secondaryText = backdropColors.text),
+                    bodySize,
+                    modifier = if (bitmap == null) viewport else viewport.padding(horizontal = 4.dp),
+                    textRow = if (bitmap == null) row else row.background(backdropColors.mask)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
@@ -261,7 +278,7 @@ private fun WidgetExcerptText(
     colors: WidgetColors,
     bodySize: TextUnit,
     modifier: GlanceModifier,
-    textRow: GlanceModifier = GlanceModifier.fillMaxWidth(),
+    textRow: GlanceModifier,
 ) {
     val context = LocalContext.current
     LazyColumn(modifier) {
@@ -300,6 +317,7 @@ abstract class EnduringWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class ExcerptWidgetReceiver : EnduringWidgetReceiver()
 class ExcerptWidget3x3Receiver : EnduringWidgetReceiver()
+// Preserve existing launcher bindings when offering this provider as the 3 × 4 widget.
 class ExcerptWidget3x5Receiver : EnduringWidgetReceiver()
 class ExcerptWidget5x5Receiver : EnduringWidgetReceiver()
 

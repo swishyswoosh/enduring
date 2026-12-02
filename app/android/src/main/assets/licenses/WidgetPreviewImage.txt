@@ -1,0 +1,4 @@
+The AndIQuote widget picker previews use a cropped image from Unsplash under the Unsplash License.
+
+Image: https://images.unsplash.com/photo-1682686581427-7c80ab60e3f3
+License: https://unsplash.com/license

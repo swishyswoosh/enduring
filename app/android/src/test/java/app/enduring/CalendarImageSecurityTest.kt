@@ -63,7 +63,8 @@ class CalendarImageSecurityTest {
             }
             val url = "http://127.0.0.1:${server.localPort}/image.png"
             try {
-                for (size in listOf(CalendarImages.READER_MAX_DIMENSION, CalendarImages.WIDGET_MAX_DIMENSION)) {
+                val widgetLimit = widgetImageLimit(1080, 2400, sizeCount = 2)
+                for (size in listOf(CalendarImages.READER_MAX_DIMENSION, widgetLimit)) {
                     assertNull(CalendarImages.load(context, url, size))
                 }
                 assertFalse(hit.get())

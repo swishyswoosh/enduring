@@ -10,6 +10,7 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -22,7 +23,6 @@ import okhttp3.Request
 
 internal object CalendarImages {
     const val READER_MAX_DIMENSION = 1440
-    const val WIDGET_MAX_DIMENSION = 320
     private const val CACHE_BYTES = 32L * 1024 * 1024
     @Volatile private var sharedLoader: CalendarImageLoader? = null
 
@@ -35,6 +35,13 @@ internal object CalendarImages {
         }
         return loader.load(url, maxDimension)
     }
+}
+
+internal fun widgetImageLimit(displayWidthPx: Int, displayHeightPx: Int, sizeCount: Int): Int {
+    // A widget's RemoteViews can use six bytes per display pixel for bitmaps in all size variants.
+    // Keep room for both orientations and budget four bytes per pixel of each ARGB bitmap.
+    val pixelsPerSize = displayWidthPx.toDouble() * displayHeightPx * 6 / (4.0 * maxOf(2, sizeCount))
+    return sqrt(pixelsPerSize).toInt().coerceIn(1, CalendarImages.READER_MAX_DIMENSION)
 }
 
 internal class CalendarImageLoader(network: OkHttpClient) {

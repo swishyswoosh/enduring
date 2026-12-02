@@ -106,6 +106,7 @@ private fun JsonParser.entries(): List<CalendarFeedEntry> {
         var excerpt = ""
         var citation: String? = null
         var image: String? = null
+        var blockedImage = false
         fields { name ->
             when (name) {
                 "month", "day" -> {
@@ -116,10 +117,16 @@ private fun JsonParser.entries(): List<CalendarFeedEntry> {
                 "citation" -> citation = fieldText(name, row, MAX_CITATION_CHARS)
                 "image" -> {
                     val value = fieldText(name, row, MAX_URL_LENGTH)
-                    image = try {
-                        validateImageUrl(value).toASCIIString()
+                    val url = try {
+                        validateCalendarUrl(value)
                     } catch (_: CalendarInputException) {
                         throw CalendarInputException("The image in entry $row needs a public HTTP(S) URL.")
+                    }
+                    image = try {
+                        requirePublicHost(url).toASCIIString()
+                    } catch (_: CalendarInputException) {
+                        blockedImage = true
+                        null
                     }
                 }
                 else -> throw CalendarInputException("Entry $row has an unrecognized field.")
@@ -132,7 +139,7 @@ private fun JsonParser.entries(): List<CalendarFeedEntry> {
         }
         if (!dates.add(date)) throw CalendarInputException("The calendar has more than one entry for $month/$day.")
         if (excerpt.isBlank()) {
-            if (image == null && !citation.isNullOrBlank()) continue
+            if (blockedImage || (image == null && !citation.isNullOrBlank())) continue
             if (image == null) throw CalendarInputException("Entry $row needs an excerpt or an image.")
             excerpt = ""
         }

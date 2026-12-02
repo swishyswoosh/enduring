@@ -99,8 +99,9 @@ class CalendarRepository internal constructor(
             val previous = editableCalendar(id)
             val updated = previous.copy(name = displayName, url = endpoint.toASCIIString())
             val renamed = updated.name != previous.name
+            val publicRename = renamed && savedOriginAddress(endpoint, previous.privateOriginAddress) == ""
             val verifiedPublic = previous.privateOriginAddress == "" && dao.refreshFailure(id) == null
-            if (updated.url == previous.url && (renamed || verifiedPublic)) {
+            if (updated.url == previous.url && (publicRename || verifiedPublic)) {
                 if (renamed) dao.updateCalendar(updated)
                 updated
             } else {

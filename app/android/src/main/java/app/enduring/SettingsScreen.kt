@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,8 +31,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -137,49 +136,61 @@ private fun CalendarSettings(
                 }
                 HorizontalDivider()
                 Row(
-                    Modifier.fillMaxWidth().selectable(
-                        selected = isDefault,
-                        enabled = !busy,
-                        role = Role.RadioButton,
-                    ) { selectCalendar(calendar.id) }.heightIn(min = 48.dp),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RadioButton(selected = isDefault, onClick = null, enabled = !busy)
-                    Text(
-                        calendar.name, Modifier.weight(1f).padding(start = 10.dp),
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    if (isDefault) {
-                        Text("Default", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        Modifier.weight(1f).selectable(
+                            selected = isDefault,
+                            enabled = !busy,
+                            role = Role.RadioButton,
+                        ) { selectCalendar(calendar.id) }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = isDefault, onClick = null, enabled = !busy)
+                        Text(
+                            calendar.name, Modifier.weight(1f).padding(start = 10.dp),
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (isDefault) {
+                            Text("Default", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    if (calendar.url != null) {
-                        TextButton(onClick = {
-                            editor = CalendarEditor(calendar)
-                            dialogError = null
-                        }, enabled = !busy) { Text("Edit") }
-                    }
-                    if (updatesPaused) {
-                        TextButton(onClick = {
-                            launchChange(
-                                onError = { listMessage = CalendarMessage(calendar.id, it, error = true) },
-                            ) {
-                                repository.enableCalendarUpdates(calendar.id)
-                                listMessage = CalendarMessage(calendar.id, "Updates enabled.")
+                    if (calendar.url != null || updatesPaused || !isDefault) {
+                        var expanded by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { expanded = true }, enabled = !busy) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Actions for ${calendar.name}")
                             }
-                        }, enabled = !busy) { Text("Enable updates") }
-
+                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                if (calendar.url != null) {
+                                    DropdownMenuItem(text = { Text("Edit") }, onClick = {
+                                        expanded = false
+                                        editor = CalendarEditor(calendar)
+                                        dialogError = null
+                                    })
+                                }
+                                if (updatesPaused) {
+                                    DropdownMenuItem(text = { Text("Enable updates") }, onClick = {
+                                        expanded = false
+                                        launchChange(
+                                            onError = { listMessage = CalendarMessage(calendar.id, it, error = true) },
+                                        ) {
+                                            repository.enableCalendarUpdates(calendar.id)
+                                            listMessage = CalendarMessage(calendar.id, "Updates enabled.")
+                                        }
+                                    })
+                                }
+                                DropdownMenuItem(text = { Text("Remove") }, enabled = !isDefault, onClick = {
+                                    expanded = false
+                                    removing = calendar
+                                    dialogError = null
+                                })
+                            }
+                        }
                     }
-                    TextButton(onClick = {
-                        removing = calendar
-                        dialogError = null
-                    }, enabled = !busy && !isDefault) { Text("Remove") }
                 }
                 if (updatesPaused) {
                     CalendarStatus(
@@ -260,7 +271,6 @@ private fun EditCalendarDialog(
 ) {
     var name by remember(calendar?.id) { mutableStateOf(calendar?.name.orEmpty()) }
     var url by remember(calendar?.id) { mutableStateOf(calendar?.url.orEmpty()) }
-    var showUrl by remember(calendar?.id) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(if (calendar == null) "Add calendar" else "Edit calendar") },
@@ -285,15 +295,7 @@ private fun EditCalendarDialog(
                     singleLine = true,
                     label = { Text("Calendar URL") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                    visualTransformation = if (showUrl) VisualTransformation.None else PasswordVisualTransformation(),
                 )
-                TextButton(
-                    onClick = { showUrl = !showUrl },
-                    enabled = !busy,
-                    modifier = Modifier.align(Alignment.End),
-                ) {
-                    Text(if (showUrl) "Hide URL" else "Show URL")
-                }
                 if (busy) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     CalendarStatus("Saving calendar…")

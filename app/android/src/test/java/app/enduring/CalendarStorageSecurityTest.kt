@@ -21,7 +21,7 @@ class CalendarStorageSecurityTest {
         val repo = CalendarRepository.open(context)
         val excerpt = "A garden. <script>alert(1)</script> '); DROP TABLE excerpt; --"
         val valid = """[{"month":2,"day":29,"excerpt":"$excerpt","citation":"[source](https://example.org)"}]"""
-        val invalid = """[{"month":1,"day":1,"excerpt":"partial update"},{"month":2,"day":2,"image":"http://127.0.0.1/private"}]"""
+        val invalid = """[{"month":1,"day":1,"excerpt":"partial update"},{"month":2,"day":2,"image":"ftp://example.org/image.jpg"}]"""
         ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 5000
             val serving = thread {
@@ -44,6 +44,75 @@ class CalendarStorageSecurityTest {
             assertNull(repo.forDate(saved.id, 1, 1))
             val hit = repo.observeSearch("garden", saved.id).first().single()
             assertTrue(snippetParts(hit.excerpt).any { it.highlighted && it.text.equals("garden", true) })
+        }
+    }
+
+    @Test fun privatePicturesDoNotBlockAScheduledFeedUpdate() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        markNetworkConnected(context)
+        val store = ExcerptStore.open(context)
+        try {
+            val repo = CalendarRepository(context, store)
+            val original = """{"version":1,"entries":[{"month":3,"day":1,"excerpt":"Original passage."}]}"""
+            val updated = """{"version":2,"entries":[
+                {"month":3,"day":1,"excerpt":"Corrected passage."},
+                {"month":3,"day":2,"excerpt":"Keep this excerpt.","citation":"Keep this credit.","image":"http://127.0.0.1/private.jpg"},
+                {"month":3,"day":3,"image":"https://home.example.local/private.jpg"},
+                {"month":3,"day":4,"image":"https://example.org/public.jpg"}
+            ]}"""
+            ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+                val listener = serveCalendars(server, original, updated)
+                val saved = repo.addCalendar("Saved", "http://localhost:${server.localPort}/feed")
+                repo.refreshRemoteCalendars()
+                listener.join(3000)
+
+                assertEquals(2L, store.calendars().feedState(saved.id)?.version)
+                assertEquals("Corrected passage.", repo.forDate(saved.id, 3, 1)?.body)
+                assertEquals(1, repo.observeSearch("corrected", saved.id).first().size)
+                val withExcerpt = requireNotNull(repo.forDate(saved.id, 3, 2))
+                assertEquals("Keep this excerpt.", withExcerpt.body)
+                assertEquals("Keep this credit.", withExcerpt.citation)
+                assertNull(withExcerpt.imageUrl)
+                assertNull(repo.forDate(saved.id, 3, 3))
+                assertEquals("https://example.org/public.jpg", repo.forDate(saved.id, 3, 4)?.imageUrl)
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test fun renamingALanCalendarRevalidatesItsCurrentPeer() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val store = ExcerptStore.open(context)
+        try {
+            val repo = CalendarRepository(context, store)
+            ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+                val url = "http://localhost:${server.localPort}/feed"
+                store.calendars().insertCalendar(SavedCalendar("lan", "Old name", url, "127.0.0.2"))
+                val listener = serveCalendars(server, """[{"month":5,"day":1,"excerpt":"From the new address."}]""")
+                val saved = repo.updateCalendar("lan", "New name", url)
+                listener.join(3000)
+
+                assertEquals("New name", saved.name)
+                assertEquals("127.0.0.1", saved.privateOriginAddress)
+                assertEquals(saved, repo.calendar(saved.id))
+                assertEquals("From the new address.", repo.forDate(saved.id, 5, 1)?.body)
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test fun renamingAnOlderPublicCalendarCanStillBeDoneOffline() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val store = ExcerptStore.open(context)
+        try {
+            val initial = SavedCalendar("public", "Old name", "https://calendar.invalid/feed")
+            store.calendars().insertCalendar(initial)
+            val repo = CalendarRepository(context, store)
+            assertEquals(initial.copy(name = "New name"), repo.updateCalendar(initial.id, "New name", initial.url!!))
+        } finally {
+            store.close()
         }
     }
 
@@ -132,13 +201,7 @@ class CalendarStorageSecurityTest {
     @Suppress("DEPRECATION")
     @Test fun unchangedResponsePinsThePeerOfAnUpgradedLanCalendar() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
-        val wifi = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
-            android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_WIFI, 0, true,
-            android.net.NetworkInfo.State.CONNECTED,
-        )
-        org.robolectric.Shadows.shadowOf(manager).setActiveNetworkInfo(wifi)
-        assertNotNull(manager.activeNetwork)
+        markNetworkConnected(context)
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 2500
             val url = "http://127.0.0.1:${server.localPort}/feed"
@@ -166,6 +229,36 @@ class CalendarStorageSecurityTest {
             assertEquals("127.0.0.1", repo.calendar("lan")?.privateOriginAddress)
             assertEquals("Keep this.", repo.forDate("lan", 10, 1)?.body)
             store.close()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun markNetworkConnected(context: Context) {
+        val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val wifi = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_WIFI, 0, true,
+            android.net.NetworkInfo.State.CONNECTED,
+        )
+        org.robolectric.Shadows.shadowOf(manager).setActiveNetworkInfo(wifi)
+        assertNotNull(manager.activeNetwork)
+    }
+
+    private fun serveCalendars(server: ServerSocket, vararg bodies: String): Thread {
+        server.soTimeout = 2500
+        return thread {
+            try {
+                for (body in bodies) server.accept().use { socket ->
+                    val headers = socket.getInputStream().bufferedReader()
+                    while (!headers.readLine().isNullOrEmpty()) { }
+                    val bytes = body.toByteArray()
+                    val response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" +
+                        "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                    socket.getOutputStream().apply {
+                        write(response.toByteArray())
+                        write(bytes)
+                    }
+                }
+            } catch (_: java.net.SocketTimeoutException) { }
         }
     }
 }

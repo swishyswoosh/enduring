@@ -3,7 +3,7 @@
     <string name="launcher_app_name">Enduring</string>
     <string name="widget_name">Today’s excerpt (4 × 4)</string>
     <string name="widget_name_3x3">Today’s excerpt (3 × 3)</string>
-    <string name="widget_name_3x5">Today’s excerpt (3 × 5)</string>
+    <string name="widget_name_3x4">Today’s excerpt (3 × 4)</string>
     <string name="widget_name_5x5">Today’s excerpt (5 × 5)</string>
     <string name="widget_loading">Loading today’s excerpt…</string>
     <string name="widget_no_excerpt">There is no excerpt for today.</string>

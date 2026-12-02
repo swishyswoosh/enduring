@@ -61,6 +61,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -71,6 +73,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 fun LocalDate.formatDate(skeleton: String, locale: Locale): String =
     format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale))
@@ -162,12 +165,17 @@ private fun ReaderPassage(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val imageUrl = excerpt.imageUrl
-    val picture by key(context, imageUrl) {
+    val picture by key(context, lifecycle, imageUrl) {
         produceState<ReaderPicture?>(null) {
             if (imageUrl != null) {
-                val bitmap = CalendarImages.load(context, imageUrl, CalendarImages.READER_MAX_DIMENSION)
-                value = ReaderPicture(bitmap?.asImageBitmap())
+                loadReaderImage(
+                    internet = validatedInternet(context),
+                    resumed = lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) },
+                    load = { CalendarImages.load(context, imageUrl, CalendarImages.READER_MAX_DIMENSION) },
+                    show = { value = ReaderPicture(it?.asImageBitmap()) },
+                )
             }
         }
     }

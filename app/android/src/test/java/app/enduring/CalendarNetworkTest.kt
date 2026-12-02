@@ -13,8 +13,8 @@ class CalendarNetworkTest {
             "224.0.0.1", "169.254.169.254", "[::1]", "[::ffff:127.0.0.1]", "[fd00::1]",
             "[fe80::1%25wlan0]", "[64:ff9b::7f00:1]", "[2002:7f00:0001::]", "[2001:db8::1]")
         for (host in privateHosts) {
-            val feed = """[{"month":1,"day":1,"image":"http://$host/private?access=secret"}]"""
-            val error = assertThrows(host, CalendarInputException::class.java) { parseCalendarFeed(feed) }
+            val url = "http://$host/private?access=secret"
+            val error = assertThrows(host, CalendarInputException::class.java) { validateImageUrl(url) }
             assertFalse(error.message.orEmpty().contains("access="))
         }
     }
