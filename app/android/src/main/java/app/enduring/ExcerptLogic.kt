@@ -74,6 +74,9 @@ fun fitPassageTextSize(fits: (PassageTextSize) -> Boolean): PassageTextSize {
     return PassageTextSize.of(low)
 }
 
+internal fun passageViewportHeight(panelHeight: Int, limitToHalf: Boolean): Int =
+    if (limitToHalf) (panelHeight - 1).coerceAtLeast(0) / 2 else panelHeight
+
 // Kotlin/Native uses the individual Unicode categories for letters, numbers, and marks.
 private val keyword = Regex(
     """[\p{Lu}\p{Ll}\p{Lt}\p{Lm}\p{Lo}\p{Nd}\p{Nl}\p{No}\p{Mn}\p{Mc}\p{Me}]+""",

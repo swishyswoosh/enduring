@@ -1,8 +1,12 @@
 package app.enduring
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExcerptLogicTest {
@@ -62,4 +66,30 @@ class ExcerptLogicTest {
         assertEquals(40, fitPassageTextSize { true }.fontSize)
     }
 
+    @Test fun automaticTextOverPicturesUsesStrictlyLessThanHalfTheImageHeight() {
+        assertEquals(299, passageViewportHeight(600, limitToHalf = true))
+        assertEquals(300, passageViewportHeight(601, limitToHalf = true))
+        assertEquals(0, passageViewportHeight(0, limitToHalf = true))
+    }
+
+    @Test fun plainTextAndManualSizesKeepTheFullViewport() {
+        assertEquals(600, passageViewportHeight(600, limitToHalf = false))
+    }
+
+    @Test fun imageBackdropMaskKeepsTextReadableInEachTheme() {
+        for (theme in EnduringPalette.entries.filterNot { it == EnduringPalette.System }) {
+            val colors = excerptBackdropColors(theme)
+            val expectedMask = if (theme.isDark) Color.White else Color.Black
+            assertEquals(expectedMask, colors.mask.copy(alpha = 1f))
+            assertEquals(if (theme.isDark) Color.Black else Color.White, colors.text)
+            assertTrue(colors.mask.alpha > 0f && colors.mask.alpha < 1f)
+            for (imageColor in listOf(Color.Black, Color.White)) {
+                val background = colors.mask.compositeOver(imageColor).luminance()
+                val foreground = colors.text.luminance()
+                val contrast = (maxOf(background, foreground) + 0.05f) /
+                    (minOf(background, foreground) + 0.05f)
+                assertTrue("$theme contrast over $imageColor: $contrast", contrast >= 4.5f)
+            }
+        }
+    }
 }

@@ -192,7 +192,7 @@ private fun ReaderPassage(
                 excerpt.citation?.takeIf { it.isNotBlank() }?.let { citation ->
                     Box(Modifier.fillMaxWidth().heightIn(max = citationHeight)
                         .verticalScroll(rememberScrollState())) {
-                        ExcerptCitation(citation, onImage = false, modifier = Modifier.padding(top = 8.dp))
+                        ExcerptCitation(citation, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
             }
@@ -202,16 +202,23 @@ private fun ReaderPassage(
 
     val sage = theme == EnduringPalette.Sage
     val cardPadding = if (sage || image != null) 16.dp else 0.dp
+    val maskInset = if (image != null) 8.dp else 0.dp
+    val backdropColors = if (image != null) excerptBackdropColors(theme) else null
     val verticalPadding = 12.dp
     val controlsHeight = 48.dp
     val palette = MaterialTheme.colorScheme
+    val limitToHalf = image != null && selectedSize == null
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = LocalDensity.current
-        val width = with(density) { (maxWidth - cardPadding * 2).coerceAtLeast(1.dp).roundToPx() }
-        val height = with(density) {
-            (maxHeight - controlsHeight - (verticalPadding + cardPadding) * 2)
-                .coerceAtLeast(0.dp).roundToPx()
+        val width = with(density) {
+            (maxWidth.roundToPx() - 2 * (cardPadding.roundToPx() + maskInset.roundToPx())).coerceAtLeast(1)
         }
+        val panelHeight = with(density) {
+            (maxHeight.roundToPx() - controlsHeight.roundToPx() - 2 * verticalPadding.roundToPx())
+                .coerceAtLeast(0)
+        }
+        val viewportHeight = passageViewportHeight(panelHeight, limitToHalf)
+        val height = (viewportHeight - 2 * with(density) { cardPadding.roundToPx() }).coerceAtLeast(0)
         val template = passageTextStyle(theme, PassageTextSize.of(23))
         val measurer = rememberTextMeasurer()
         val size = selectedSize ?: remember(excerpt.body, template, width, height, measurer) {
@@ -227,32 +234,43 @@ private fun ReaderPassage(
         val shape = RoundedCornerShape(if (sage) 20.dp else 0.dp)
         val viewport = if (image != null) Modifier.padding(vertical = verticalPadding).clip(shape) else Modifier
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().weight(1f).then(viewport)) {
+            Box(
+                Modifier.fillMaxWidth().weight(1f).then(viewport),
+                contentAlignment = if (image == null) Alignment.TopStart else Alignment.CenterStart,
+            ) {
                 if (image != null) {
                     Image(image, contentDescription = null, modifier = Modifier.matchParentSize(),
                         contentScale = ContentScale.Crop)
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.64f)))
                 }
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                val passageViewport = when {
+                    limitToHalf -> Modifier.fillMaxWidth().heightIn(max = with(density) { viewportHeight.toDp() })
+                    image != null -> Modifier.fillMaxWidth()
+                    else -> Modifier.fillMaxSize()
+                }
+                Column(passageViewport.padding(horizontal = maskInset).verticalScroll(rememberScrollState())
                     .padding(vertical = if (image == null) verticalPadding else 0.dp)) {
                     Surface(
                         color = when {
-                            image != null -> Color.Transparent
+                            backdropColors != null -> backdropColors.mask
                             sage -> Color(0xFFF7F8EE)
                             else -> palette.surface
                         },
-                        shape = shape,
+                        shape = if (backdropColors != null) RoundedCornerShape(12.dp) else shape,
                     ) {
                         Column(Modifier.fillMaxWidth().padding(cardPadding)) {
                             SelectionContainer {
                                 Text(
                                     excerpt.body,
-                                    color = if (image != null) Color.White else Color.Unspecified,
+                                    color = backdropColors?.text ?: Color.Unspecified,
                                     style = template.withPassageTextSize(size),
                                 )
                             }
                             excerpt.citation?.takeIf { it.isNotBlank() }?.let {
-                                ExcerptCitation(it, onImage = image != null, modifier = Modifier.padding(top = 20.dp))
+                                ExcerptCitation(
+                                    it,
+                                    modifier = Modifier.padding(top = 20.dp),
+                                    backdropText = backdropColors?.text,
+                                )
                             }
                         }
                     }
@@ -276,11 +294,11 @@ private data class ReaderPicture(val image: ImageBitmap?)
 @Composable
 private fun ExcerptCitation(
     markdown: String,
-    onImage: Boolean,
     modifier: Modifier = Modifier,
+    backdropText: Color? = null,
 ) {
     val palette = MaterialTheme.colorScheme
-    val linkColor = if (onImage) Color(0xFFD5EBFF) else palette.primary
+    val linkColor = backdropText ?: palette.primary
     val citation = remember(markdown, linkColor) {
         val linkStyles = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
         buildAnnotatedString {
@@ -303,7 +321,7 @@ private fun ExcerptCitation(
     SelectionContainer {
         Text(
             citation, modifier,
-            color = if (onImage) Color(0xFFF1F5F9) else palette.onSurfaceVariant,
+            color = backdropText ?: palette.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
     }

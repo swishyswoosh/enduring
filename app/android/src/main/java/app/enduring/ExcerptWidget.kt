@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,8 +71,10 @@ class ExcerptWidget : GlanceAppWidget() {
             key(revision) {
                 val preferences = EnduringPreferences(context)
                 val selection = preferences.themeSelection
-                val light = themeColors(selection.palette(systemDark = false))
-                val dark = themeColors(selection.palette(systemDark = true))
+                val lightTheme = selection.palette(systemDark = false)
+                val darkTheme = selection.palette(systemDark = true)
+                val light = themeColors(lightTheme)
+                val dark = themeColors(darkTheme)
                 val colors = WidgetColors(
                     ColorProvider(day = light.surface, night = dark.surface),
                     ColorProvider(day = light.onSurface, night = dark.onSurface),
@@ -95,7 +96,13 @@ class ExcerptWidget : GlanceAppWidget() {
                             }
                         }
                     }
-                    ExcerptCard(current, picture, colors)
+                    val lightBackdrop = excerptBackdropColors(lightTheme)
+                    val darkBackdrop = excerptBackdropColors(darkTheme)
+                    val backdropColors = WidgetBackdropColors(
+                        ColorProvider(day = lightBackdrop.mask, night = darkBackdrop.mask),
+                        ColorProvider(day = lightBackdrop.text, night = darkBackdrop.text),
+                    )
+                    ExcerptCard(current, picture, colors, backdropColors)
                 }
             }
         }
@@ -170,8 +177,15 @@ private data class WidgetColors(
     val secondaryText: ColorProvider,
 )
 
+private data class WidgetBackdropColors(val mask: ColorProvider, val text: ColorProvider)
+
 @Composable
-private fun ExcerptCard(entry: WidgetExcerpt, picture: WidgetPicture, colors: WidgetColors) {
+private fun ExcerptCard(
+    entry: WidgetExcerpt,
+    picture: WidgetPicture,
+    colors: WidgetColors,
+    backdropColors: WidgetBackdropColors,
+) {
     val context = LocalContext.current
     val openExcerpt = actionStartActivity(entry.launch)
     val compact = LocalSize.current.width < 220.dp
@@ -223,9 +237,11 @@ private fun ExcerptCard(entry: WidgetExcerpt, picture: WidgetPicture, colors: Wi
                     WidgetExcerptText(
                         entry.preview,
                         openExcerpt,
-                        colors.copy(text = ColorProvider(Color.White), secondaryText = ColorProvider(Color.White)),
+                        colors.copy(text = backdropColors.text, secondaryText = backdropColors.text),
                         bodySize,
-                        GlanceModifier.fillMaxSize().background(Color.Black.copy(alpha = 0.68f)),
+                        GlanceModifier.fillMaxSize().padding(horizontal = 4.dp),
+                        textRow = GlanceModifier.fillMaxWidth().background(backdropColors.mask)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                     )
                 } else if (bitmap == null) {
                     val label = if (picture.loading) R.string.calendar_image_loading else R.string.calendar_image_unavailable
@@ -245,13 +261,14 @@ private fun WidgetExcerptText(
     colors: WidgetColors,
     bodySize: TextUnit,
     modifier: GlanceModifier,
+    textRow: GlanceModifier = GlanceModifier.fillMaxWidth(),
 ) {
     val context = LocalContext.current
     LazyColumn(modifier) {
         item {
             Text(
                 preview?.text ?: context.getString(R.string.widget_no_excerpt),
-                GlanceModifier.fillMaxWidth().clickable(openExcerpt),
+                textRow.clickable(openExcerpt),
                 style = TextStyle(color = colors.text, fontSize = bodySize, fontFamily = FontFamily.Serif),
             )
         }
@@ -259,7 +276,7 @@ private fun WidgetExcerptText(
             item {
                 Text(
                     context.getString(R.string.widget_preview_more),
-                    GlanceModifier.fillMaxWidth().clickable(openExcerpt).padding(vertical = 7.dp),
+                    textRow.clickable(openExcerpt).padding(vertical = 7.dp),
                     style = TextStyle(color = colors.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold),
                 )
             }

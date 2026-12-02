@@ -8,6 +8,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+internal data class ExcerptBackdropColors(val mask: Color, val text: Color)
+
+internal fun excerptBackdropColors(theme: EnduringPalette): ExcerptBackdropColors {
+    val (mask, text) = if (theme.isDark) Color.White to Color.Black else Color.Black to Color.White
+    return ExcerptBackdropColors(mask.copy(alpha = 0.56f), text)
+}
+
 fun themeColors(theme: EnduringPalette): ColorScheme = when (theme) {
     EnduringPalette.Cobalt -> darkColorScheme(
         primary = Color(0xFFA7C9FF), onPrimary = Color(0xFF102F60),
