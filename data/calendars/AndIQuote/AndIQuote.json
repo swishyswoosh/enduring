@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "entries": [
     {
       "month": 1,
@@ -116,7 +116,7 @@
     {
       "month": 1,
       "day": 17,
-      "excerpt": "“Motivation is what gets you started. Habit is what keeps you going.”\nJim Ryun",
+      "excerpt": "“My experience is what I agree to attend to.”\nWilliam James",
       "image": "https://images.unsplash.com/photo-1682686581427-7c80ab60e3f3?fm=jpg&w=1600&q=80&fit=max",
       "citation": ""
     },
@@ -319,7 +319,7 @@
     {
       "month": 2,
       "day": 15,
-      "excerpt": "“Fearlessness is like a muscle.”\nArianna Huffington",
+      "excerpt": "“The real loneliness is living among all these kind people who only ask one to pretend!”\nEdith Wharton",
       "image": "https://images.unsplash.com/photo-1703913364133-f6653b6c9762?fm=jpg&w=1600&q=80&fit=max",
       "citation": ""
     },
@@ -1152,7 +1152,7 @@
     {
       "month": 6,
       "day": 13,
-      "excerpt": "“Be kind whenever possible. It is always possible.”\nDalai Lama",
+      "excerpt": "“The sea is everything. … It is an immense desert, where man is never lonely, for he feels life stirring on all sides.”\nJules Verne",
       "image": "https://images.unsplash.com/photo-1526383908167-3426a4c1c67a?fm=jpg&w=1600&q=80&fit=max",
       "citation": ""
     },
@@ -1768,7 +1768,7 @@
     {
       "month": 9,
       "day": 9,
-      "excerpt": "“Change will not come if we wait for some other person or some other time. We are the ones we’ve been waiting for.”\nBarack Obama",
+      "excerpt": "“It takes a great deal of history to produce a little literature.”\nHenry James",
       "image": "https://images.unsplash.com/photo-1576658738943-71f28ee3ea25?fm=jpg&w=1600&q=80&fit=max",
       "citation": ""
     },
@@ -1908,7 +1908,7 @@
     {
       "month": 9,
       "day": 29,
-      "excerpt": "“Happiness is not something ready made. It comes from your own actions.”\nDalai Lama",
+      "excerpt": "“The earth was warm under me, and warm as I crumbled it through my fingers.”\nWilla Cather",
       "image": "https://images.unsplash.com/photo-1776184982893-8791c5c8c96c?fm=jpg&w=1600&q=80&fit=max",
       "citation": ""
     },
@@ -2356,7 +2356,7 @@
     {
       "month": 12,
       "day": 2,
-      "excerpt": "“Success isn’t about how much money you make; it’s about the difference you make in people’s lives.”\nMichelle Obama",
+      "excerpt": "“Who has seen the wind?\nNeither I nor you.\nBut when the leaves hang trembling,\nThe wind is passing through.”\nChristina Rossetti",
       "image": "https://images.unsplash.com/photo-1564321120276-b7a01295d03f?fm=jpg&w=1600&q=80&fit=max",
       "citation": ""
     },
@@ -2427,7 +2427,7 @@
       "month": 12,
       "day": 12,
       "excerpt": "“You must never be fearful about what you are doing when it is right.”\nRosa Parks",
-      "image": "https://images.unsplash.com/photo-1613942252877-44ef578d29e5?fm=jpg&w=1600&q=80&fit=max",
+      "image": "https://images.unsplash.com/photo-1613942252877-44ef578d29e5?fm=jpg&w=1440&q=80&fit=max",
       "citation": ""
     },
     {
