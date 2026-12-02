@@ -10,12 +10,28 @@ containing just the entries array also works.
 | --- | --- |
 | `month` and `day` | Choose when the entry appears. Use whole numbers and a valid month and day. Dates repeat every year, and February 29 appears in leap years. |
 | `excerpt` | Shows text in the reader and widget. The text is searchable offline. |
-| `image` | Shows a picture from a direct HTTP(S) link. With an excerpt, the picture appears behind the text. With only an image, the entry shows the picture by itself. |
-| `citation` | Adds an optional citation beneath the excerpt in the reader. Markdown supports emphasis, inline code, and HTTP(S) links. |
+| `image` | Shows a picture from a direct HTTP(S) link. With an excerpt, the picture appears behind the text. |
+| `citation` | Adds an optional citation beneath the excerpt or picture in the reader. Markdown supports emphasis, inline code, and HTTP(S) links. |
 
-Every entry needs either nonblank `excerpt` text or an `image` URL. You can
-include both. Use each month and day combination once. A calendar can skip
+To display an entry, include nonblank `excerpt` text, an `image` URL, or both.
+An entry with only a citation is skipped, leaving that day empty.
+Use each month and day combination once. A calendar can skip
 dates and can contain up to 366 entries. The JSON file can be up to 2 MB.
+Use each field name once. An excerpt can contain up to 32,768 characters
+and a citation up to 4,096.
+
+## Pictures
+
+Use a public HTTP(S) image link up to 4,096 characters long. Enduring can
+display JPEG, PNG, still WebP, and the first frame of a GIF. Each picture
+can be up to 8 MiB, with a maximum of 8,192 pixels on either side and
+16,777,216 pixels in total.
+
+For pictures over four megapixels, use a baseline JPEG or a noninterlaced
+PNG. Progressive JPEGs and some other encodings need more memory to open.
+Lossless WebP and WebP with compressed transparency require the Android
+security patch dated October 6, 2023, or later. If a backdrop cannot
+load, the excerpt still appears.
 
 ## Example
 

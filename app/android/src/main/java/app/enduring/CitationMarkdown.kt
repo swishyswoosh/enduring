@@ -1,8 +1,5 @@
 package app.enduring
 
-import java.net.URI
-import java.net.URISyntaxException
-
 internal enum class CitationFormat { Plain, Bold, Italic, BoldItalic, Code }
 
 internal data class CitationPart(
@@ -58,12 +55,8 @@ internal fun citationParts(markdown: String): List<CitationPart> = buildList {
     if (previousEnd < markdown.length) add(CitationPart(markdown.substring(previousEnd)))
 }
 
-private fun citationWebUrl(value: String): String? {
-    val uri = try {
-        URI(value)
-    } catch (_: URISyntaxException) {
-        return null
-    }
-    if (uri.host.isNullOrBlank() || uri.rawUserInfo != null) return null
-    return value.takeIf { uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true) }
+private fun citationWebUrl(value: String): String? = try {
+    requirePublicHost(validateCalendarUrl(value, allowFragment = true)).toASCIIString()
+} catch (_: CalendarInputException) {
+    null
 }

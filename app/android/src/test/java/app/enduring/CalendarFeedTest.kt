@@ -72,9 +72,9 @@ class CalendarFeedTest {
                 }
             }
         }.build()
-        val first = checkNotNull(downloadCalendar(source, client))
+        val first = checkNotNull(downloadCalendar(source, client).calendar)
         assertEquals(3L, first.feed.version)
-        assertEquals(null, downloadCalendar(source, client, validators = first.validators))
+        assertEquals(null, downloadCalendar(source, client, validators = first.validators).calendar)
         assertEquals(2, redirects)
         assertEquals(2, downloads)
     }
@@ -96,11 +96,23 @@ class CalendarFeedTest {
                     .header("Last-Modified", lastModified).build()
             }
         }.build()
-        val first = checkNotNull(downloadCalendar(source, client))
-        assertEquals(null, downloadCalendar(source, client, validators = first.validators))
+        val first = checkNotNull(downloadCalendar(source, client).calendar)
+        assertEquals(null, downloadCalendar(source, client, validators = first.validators).calendar)
         edition = "new"
-        val next = checkNotNull(downloadCalendar(source, client, validators = first.validators))
+        val next = checkNotNull(downloadCalendar(source, client, validators = first.validators).calendar)
         assertEquals(2L, next.feed.version)
+    }
+
+    @Test fun ignoresUnsafeValidatorsSavedByAnOlderVersion() = runBlocking {
+        val source = validateCalendarUrl("https://example.test/calendar")
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals(null, request.header("If-None-Match"))
+            assertEquals(null, request.header("If-Modified-Since"))
+            response(request, 200, "[]").build()
+        }.build()
+        val saved = CalendarValidators(calendarResourceKey(source.toString()), "\"" + "a".repeat(1024) + "\"", "one\r\ntwo")
+        assertEquals(emptyList<CalendarFeedEntry>(), downloadCalendar(source, client, validators = saved).calendar?.feed?.entries)
     }
 
     @Test fun mindfulnessDownloadsOnlyFromThePinnedRepository() = runBlocking {
@@ -114,7 +126,7 @@ class CalendarFeedTest {
             }
         }.build()
 
-        assertEquals("An update.", downloadMindfulness(client = client)?.feed?.entries?.single()?.body)
+        assertEquals("An update.", downloadMindfulness(client = client).calendar?.feed?.entries?.single()?.body)
         assertEquals(listOf(
             "https://api.github.com/repositories/1478838228",
             "https://api.github.com/repositories/1478838228/contents/data/calendars/Mindfulness/Mindfulness.json?ref=main",
@@ -198,9 +210,32 @@ class CalendarFeedTest {
         assertEquals(null, entries[2].imageUrl)
     }
 
+    @Test fun skipsCitationOnlyDaysAndKeepsTheRestOfTheCalendar() {
+        val entries = """[
+            {"month":12,"day":1,"excerpt":"Before the gap."},
+            {"month":12,"day":2,"citation":"[Source](https://example.test/book)"},
+            {"month":12,"day":3,"image":"https://example.test/picture.jpg","citation":"Photo credit."},
+            {"month":12,"day":4,"excerpt":"   ","citation":"Another source."}
+        ]"""
+        for (feed in listOf(entries, """{"version":2,"entries":$entries}""")) {
+            val imported = parseCalendarFeed(feed).entries
+            assertEquals(listOf(1, 3), imported.map { it.day })
+            assertEquals("Before the gap.", imported[0].body)
+            assertEquals("https://example.test/picture.jpg", imported[1].imageUrl)
+            assertEquals("Photo credit.", imported[1].citation)
+        }
+    }
+
+    @Test fun skippedCitationStillCountsForDateValidation() {
+        val feed = """[{"month":12,"day":1,"citation":"Source."},
+            {"month":12,"day":1,"excerpt":"Repeated date."}]"""
+        val error = assertThrows(CalendarInputException::class.java) { parseCalendarFeed(feed) }
+        assertTrue(error.message.orEmpty().contains("more than one entry for 12/1"))
+    }
+
     @Test fun rejectsEntriesWithoutContentAndInvalidImageUrls() {
         listOf(
-            """{"month":1,"day":1,"citation":"Only a citation."}""",
+            """{"month":1,"day":1,"citation":"   "}""",
             """{"month":1,"day":1,"image":true}""",
             """{"month":1,"day":1,"image":"ftp://example.test/private-image"}""",
             """{"month":1,"day":1,"image":"https://user:private-image@example.test/a","excerpt":"A pause."}""",
@@ -288,7 +323,7 @@ class CalendarFeedTest {
                 }
             }
             val url = validateCalendarUrl("http://127.0.0.1:${server.localPort}/calendar.json")
-            assertEquals("An HTTP calendar.", downloadCalendar(url)?.feed?.entries?.single()?.body)
+            assertEquals("An HTTP calendar.", downloadCalendar(url).calendar?.feed?.entries?.single()?.body)
             assertEquals("http://127.0.0.1:${server.localPort}/another.json",
                 calendarRedirect(url, "another.json").toASCIIString())
             assertEquals("https://example.test/calendar.json",

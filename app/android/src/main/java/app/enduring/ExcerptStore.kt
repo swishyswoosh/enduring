@@ -26,6 +26,7 @@ data class SavedCalendar(
     @PrimaryKey val id: String,
     val name: String,
     val url: String?,
+    val privateOriginAddress: String? = null,
 ) {
     override fun toString(): String = "SavedCalendar(id=$id)"
 }
@@ -116,6 +117,18 @@ data class SearchHit(
     val excerpt: String,
 )
 
+// Bound values inside SQLite so rows saved by older versions cannot exhaust a CursorWindow.
+// Only a complete URL is usable. Truncating one could send the request to a different resource.
+private const val displayContent = "substr(body,1,$MAX_EXCERPT_CHARS) AS body, " +
+    "substr(citation,1,$MAX_CITATION_CHARS) AS citation, " +
+    "CASE WHEN length(imageUrl) <= $MAX_URL_LENGTH AND instr(imageUrl,char(0)) = 0 THEN imageUrl END AS imageUrl"
+
+// SQLite substr stops at NUL. A forbidden control or an extra character keeps an invalid old row
+// distinct from any valid replacement without loading the full row into memory.
+private const val comparisonContent = "CASE WHEN instr(body,char(0)) OR instr(citation,char(0)) OR instr(imageUrl,char(0)) " +
+    "THEN char(3) ELSE substr(body,1,$MAX_EXCERPT_CHARS+1) END AS body, " +
+    "substr(citation,1,$MAX_CITATION_CHARS+1) AS citation, substr(imageUrl,1,$MAX_URL_LENGTH+1) AS imageUrl"
+
 @Dao
 internal interface CalendarDao {
     @Query("SELECT * FROM calendar ORDER BY url IS NOT NULL, name COLLATE NOCASE, id")
@@ -127,7 +140,7 @@ internal interface CalendarDao {
     @Query("SELECT * FROM calendar WHERE id = :id")
     suspend fun calendar(id: String): SavedCalendar?
 
-    @Query("SELECT month, day, body, citation, imageUrl FROM excerpt WHERE calendarId = :calendarId ORDER BY month, day")
+    @Query("SELECT month, day, $comparisonContent FROM excerpt WHERE calendarId = :calendarId ORDER BY month, day")
     suspend fun calendarEntries(calendarId: String): List<CalendarFeedEntry>
 
     @Query("SELECT id FROM calendar WHERE url IS NOT NULL ORDER BY id")
@@ -169,15 +182,18 @@ internal interface CalendarDao {
     @Query("DELETE FROM excerpt WHERE calendarId = :calendarId")
     suspend fun deleteExcerpts(calendarId: String)
 
-    @Query("SELECT body, citation, imageUrl FROM excerpt WHERE calendarId = :calendarId AND month = :month AND day = :day")
+    @Query("SELECT $displayContent FROM excerpt WHERE calendarId = :calendarId AND month = :month AND day = :day")
     fun observeExcerpt(calendarId: String, month: Int, day: Int): Flow<Excerpt?>
 
-    @Query("SELECT body, citation, imageUrl FROM excerpt WHERE calendarId = :calendarId AND month = :month AND day = :day")
+    @Query("SELECT $displayContent FROM excerpt WHERE calendarId = :calendarId AND month = :month AND day = :day")
     suspend fun forDate(calendarId: String, month: Int, day: Int): Excerpt?
 
     @Query("""
         SELECT excerpt.id, calendarId, month, day,
-               snippet(excerpt_search, char(1), char(2), '…', -1, 22) AS excerpt
+               CASE WHEN instr(excerpt.body, char(1)) OR instr(excerpt.body, char(2))
+                    THEN replace(replace(substr(excerpt.body, 1, 4096), char(1), '�'), char(2), '�')
+                    ELSE substr(snippet(excerpt_search, char(1), char(2), '…', -1, 22), 1, 4096)
+               END AS excerpt
         FROM excerpt_search JOIN excerpt ON excerpt_search.rowid = excerpt.id
         JOIN calendar ON calendar.id = excerpt.calendarId
         WHERE excerpt_search MATCH :terms AND (:calendarId IS NULL OR excerpt.calendarId = :calendarId)
@@ -191,7 +207,7 @@ internal interface CalendarDao {
         SavedCalendar::class, StoredExcerpt::class, ExcerptIndex::class,
         CalendarFeedState::class, CalendarRefreshFailure::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 internal abstract class ExcerptStore : RoomDatabase() {
@@ -254,8 +270,14 @@ internal abstract class ExcerptStore : RoomDatabase() {
             }
         }
 
+        private val migrateOriginAddress = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE calendar ADD COLUMN privateOriginAddress TEXT")
+            }
+        }
+
         fun open(context: Context): ExcerptStore = Room.databaseBuilder(
             context.applicationContext, ExcerptStore::class.java, "calendars.db",
-        ).addMigrations(migrateFeedState, migrateRefreshFailures, migrateFailureWindow, migrateImages).build()
+        ).addMigrations(migrateFeedState, migrateRefreshFailures, migrateFailureWindow, migrateImages, migrateOriginAddress).build()
     }
 }

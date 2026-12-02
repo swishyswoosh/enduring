@@ -8,24 +8,20 @@ import java.net.URISyntaxException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.security.MessageDigest
-import java.time.DateTimeException
-import java.time.MonthDay
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.CacheControl
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okio.Buffer
+import okio.GzipSource
+import okio.buffer
 
 class CalendarInputException internal constructor(message: String) : Exception(message)
 
@@ -44,110 +40,24 @@ internal data class CalendarFeed(val version: Long?, val entries: List<CalendarF
 
 internal data class CalendarValidators(val resourceKey: String, val etag: String?, val lastModified: String?)
 
-internal data class DownloadedCalendar(val feed: CalendarFeed, val validators: CalendarValidators?)
+internal data class DownloadedCalendar(
+    val feed: CalendarFeed,
+    val validators: CalendarValidators?,
+)
 
-private val integerLiteral = Regex("-?(?:0|[1-9][0-9]*)")
-private val entryFields = setOf("month", "day", "excerpt", "citation", "image")
+internal data class CalendarCheck(val calendar: DownloadedCalendar?, val connectedPrivatePeer: String = "")
 
-internal fun parseCalendarFeed(text: String): CalendarFeed {
-    rejectLiteralControlCharacters(text)
-    val root = try {
-        Json.parseToJsonElement(text.removePrefix("\uFEFF"))
-    } catch (_: SerializationException) {
-        throw invalidCalendarFormat()
-    }
-    return when (root) {
-        is JsonArray -> CalendarFeed(null, parseEntries(root))
-        is JsonObject -> {
-            val version = (root["version"] as? JsonPrimitive)
-                ?.takeUnless { it.isString }?.content?.takeIf(integerLiteral::matches)
-                ?.toLongOrNull()?.takeIf { it > 0 }
-                ?: throw CalendarInputException("The calendar version must be a positive integer.")
-            val entries = root["entries"] as? JsonArray ?: throw invalidCalendarFormat()
-            CalendarFeed(version, parseEntries(entries))
-        }
-        else -> throw invalidCalendarFormat()
-    }
-}
-
-private fun invalidCalendarFormat() =
-    CalendarInputException("Use a JSON array of entries or a JSON object with a version and entries.")
-
-private fun parseEntries(entries: JsonArray): List<CalendarFeedEntry> {
-    if (entries.size > 366) throw CalendarInputException("The calendar can have at most 366 entries.")
-    val dates = mutableSetOf<MonthDay>()
-    return entries.mapIndexed { index, value ->
-        val row = index + 1
-        val entry = value as? JsonObject
-            ?: throw CalendarInputException("Entry $row must be a JSON object.")
-        if (!entryFields.containsAll(entry.keys)) {
-            throw CalendarInputException("Entry $row has an unrecognized field.")
-        }
-        val month = entry.integer("month", row)
-        val day = entry.integer("day", row)
-        val date = try {
-            MonthDay.of(month, day)
-        } catch (_: DateTimeException) {
-            throw CalendarInputException("Entry $row has an invalid month or day.")
-        }
-        if (!dates.add(date)) throw CalendarInputException("The calendar has more than one entry for $month/$day.")
-        val imageUrl = entry["image"]?.let { value ->
-            val image = (value as? JsonPrimitive)?.takeIf { it.isString }?.content
-                ?: throw invalidImageUrl(row)
-            try {
-                validateCalendarUrl(image).toASCIIString()
-            } catch (_: CalendarInputException) {
-                throw invalidImageUrl(row)
-            }
-        }
-        val body = entry["excerpt"]?.let { value ->
-            (value as? JsonPrimitive)?.takeIf { it.isString }?.content
-                ?: throw CalendarInputException("The excerpt in entry $row must be text.")
-        }.orEmpty()
-        if (body.isBlank() && imageUrl == null) {
-            throw CalendarInputException("Entry $row needs an excerpt or an image.")
-        }
-        val citation = entry["citation"]?.let {
-            (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content
-                ?: throw CalendarInputException("The citation in entry $row must be text.")
-        }
-        CalendarFeedEntry(month, day, body.takeUnless(String::isBlank).orEmpty(), citation, imageUrl)
-    }
-}
-
-private fun invalidImageUrl(row: Int) =
-    CalendarInputException("The image in entry $row must be a direct HTTP(S) URL.")
-
-// The tree parser accepts literal control characters inside strings. JSON requires escapes.
-private fun rejectLiteralControlCharacters(text: String) {
-    var inString = false
-    var escaped = false
-    for (character in text) {
-        if (character < ' ' && (inString || character !in "\t\r\n")) {
-            throw CalendarInputException("The calendar contains an invalid JSON control character.")
-        }
-        when {
-            escaped -> escaped = false
-            character == '"' -> inString = !inString
-            inString && character == '\\' -> escaped = true
-        }
-    }
-}
-
-private fun JsonObject.integer(field: String, row: Int): Int = (this[field] as? JsonPrimitive)
-    ?.takeUnless { it.isString }?.content?.takeIf(integerLiteral::matches)?.toIntOrNull()
-    ?: throw CalendarInputException("The $field in entry $row must be an integer.")
-
-internal fun validateCalendarUrl(value: String, allowHttp: Boolean = true): URI {
+internal fun validateCalendarUrl(value: String, allowHttp: Boolean = true, allowFragment: Boolean = false): URI {
     val url = try {
-        URI(value.trim())
+        value.takeIf { it.length <= MAX_URL_LENGTH }?.let { URI(it.trim()) }
     } catch (_: URISyntaxException) {
         null
     }
     val permittedScheme = url?.scheme.equals("https", ignoreCase = true) ||
         (allowHttp && url?.scheme.equals("http", ignoreCase = true))
     if (url == null || !permittedScheme || url.host.isNullOrEmpty() ||
-        url.rawUserInfo != null || url.rawFragment != null || (url.port != -1 && url.port !in 1..65535)
+        url.rawUserInfo != null || (!allowFragment && url.rawFragment != null) ||
+        url.toASCIIString().length > MAX_URL_LENGTH || (url.port != -1 && url.port !in 1..65535)
     ) {
         val schemes = if (allowHttp) "HTTP(S)" else "HTTPS"
         throw CalendarInputException("Enter a valid $schemes URL without a fragment or a username and password.")
@@ -172,12 +82,11 @@ internal fun calendarRedirect(current: URI, location: String?): URI {
     }
 }
 
-private const val MAX_FEED_BYTES = 2 * 1024 * 1024
 private const val HTTP_TIMEOUT_MILLIS = 8_000
 private const val TOTAL_DOWNLOAD_MILLIS = 25_000L
 private const val MAX_REDIRECTS = 4
 
-internal fun readCalendarText(stream: InputStream): String {
+private fun readCalendarBytes(stream: InputStream): ByteArray {
     val output = ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     while (true) {
@@ -186,10 +95,28 @@ internal fun readCalendarText(stream: InputStream): String {
         if (output.size() + count > MAX_FEED_BYTES) throw oversizedCalendar()
         output.write(buffer, 0, count)
     }
+    return output.toByteArray()
+}
+
+internal fun readCalendarText(stream: InputStream): String {
     return try {
-        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(output.toByteArray())).toString()
+        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(readCalendarBytes(stream))).toString()
     } catch (_: CharacterCodingException) {
         throw CalendarInputException("The calendar must use UTF-8 text.")
+    }
+}
+
+// Request gzip explicitly so OkHttp leaves the wire bytes intact. Both compressed headers
+// and decompressed data must fit the feed budget, including responses without Content-Length.
+private fun Response.calendarText(): String {
+    if (body.contentLength() > MAX_FEED_BYTES) throw oversizedCalendar()
+    val stream = body.byteStream()
+    return when {
+        header("Content-Encoding").equals("gzip", true) ->
+            GzipSource(Buffer().write(readCalendarBytes(stream))).buffer().inputStream().use(::readCalendarText)
+        header("Content-Encoding") == null || header("Content-Encoding").equals("identity", true) ->
+            readCalendarText(stream)
+        else -> throw CalendarInputException("The calendar uses an unsupported content encoding.")
     }
 }
 
@@ -202,21 +129,22 @@ private val feedClient = OkHttpClient.Builder()
     .readTimeout(HTTP_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
     .build()
 
-// A null result means the server confirmed the downloaded representation is still current.
+private val publicFeedClient = feedClient.forPublicDestinations()
+
+// A 304 still confirms the peer of the selected origin, even though it carries no new calendar.
 internal suspend fun downloadCalendar(
     url: URI,
     client: OkHttpClient = feedClient,
     totalTimeoutMillis: Long = TOTAL_DOWNLOAD_MILLIS,
     validators: CalendarValidators? = null,
-): DownloadedCalendar? {
-    val result = withTimeoutOrNull(totalTimeoutMillis) {
-        // Wrap the nullable response so a 304 can be distinguished from a timeout.
-        CompletedDownload(requestCalendar(url, client, validators))
+    privatePeer: String? = null,
+): CalendarCheck {
+    return withTimeoutOrNull(totalTimeoutMillis) {
+        val origin = CalendarOrigin(client, url, privatePeer)
+        val calendar = requestCalendar(url, origin.client, validators, redirectedClient = client)
+        CalendarCheck(calendar, origin.connectedPrivatePeer)
     } ?: throw CalendarInputException("The calendar download timed out.")
-    return result.calendar
 }
-
-private data class CompletedDownload(val calendar: DownloadedCalendar?)
 
 private const val MINDFULNESS_REPOSITORY_ID = 1478838228L
 private const val MINDFULNESS_OWNER_ID = 5091566L
@@ -226,9 +154,9 @@ private const val MINDFULNESS_FEED =
 
 internal suspend fun downloadMindfulness(
     validators: CalendarValidators? = null,
-    client: OkHttpClient = feedClient,
-): DownloadedCalendar? {
-    val result = withTimeoutOrNull(TOTAL_DOWNLOAD_MILLIS) {
+    client: OkHttpClient = publicFeedClient,
+): CalendarCheck {
+    return withTimeoutOrNull(TOTAL_DOWNLOAD_MILLIS) {
         verifyMindfulnessRepository(client)
         val calendar = requestCalendar(
             URI(MINDFULNESS_FEED), client, validators,
@@ -236,33 +164,29 @@ internal suspend fun downloadMindfulness(
             accept = "application/vnd.github.raw+json",
         )
         verifyMindfulnessRepository(client)
-        CompletedDownload(calendar)
+        CalendarCheck(calendar)
     } ?: throw CalendarInputException("The Mindfulness update timed out.")
-    return result.calendar
 }
 
 private suspend fun verifyMindfulnessRepository(client: OkHttpClient) {
     val request = Request.Builder().url(MINDFULNESS_REPOSITORY)
         .cacheControl(CacheControl.FORCE_NETWORK)
         .header("Accept", "application/vnd.github+json")
+        .header("Accept-Encoding", "gzip")
         .build()
-    val metadata = try {
+    val matches = try {
         client.newCall(request).readResponse { response ->
-            val body = response.body
-            if (response.code != 200 || response.request.url != request.url || body == null) {
+            if (response.code != 200 || response.request.url != request.url) {
                 throw CalendarInputException("Could not verify the Mindfulness repository.")
             }
-            Json.parseToJsonElement(readCalendarText(body.byteStream())) as? JsonObject
+            matchesRepository(response.calendarText(), MINDFULNESS_REPOSITORY_ID, MINDFULNESS_OWNER_ID)
         }
     } catch (_: IOException) {
         throw CalendarInputException("Could not verify the Mindfulness repository.")
-    } catch (_: SerializationException) {
+    } catch (_: CalendarInputException) {
         throw CalendarInputException("Could not verify the Mindfulness repository.")
     }
-    val owner = metadata?.get("owner") as? JsonObject
-    if (metadata?.get("id") != JsonPrimitive(MINDFULNESS_REPOSITORY_ID) ||
-        owner?.get("id") != JsonPrimitive(MINDFULNESS_OWNER_ID)
-    ) {
+    if (!matches) {
         throw CalendarInputException("The Mindfulness repository or owner could not be verified.")
     }
 }
@@ -273,33 +197,36 @@ private suspend fun requestCalendar(
     validators: CalendarValidators?,
     allowRedirects: Boolean = true,
     accept: String = "application/json, text/json;q=0.9, text/plain;q=0.8",
+    redirectedClient: OkHttpClient = client,
 ): DownloadedCalendar? {
     var destination = url
+    var leftOrigin = false
+    val restricted by lazy { if (redirectedClient === feedClient) publicFeedClient else redirectedClient.forPublicDestinations() }
     try {
         for (hop in 0..MAX_REDIRECTS) {
             val resourceKey = calendarResourceKey(destination.toASCIIString())
             val request = Request.Builder().url(destination.toASCIIString())
                 .cacheControl(CacheControl.FORCE_NETWORK)
                 .header("Accept", accept)
+                .header("Accept-Encoding", "gzip")
                 .apply {
                     // A redirect can point to a different edition or release.
                     if (validators?.resourceKey == resourceKey) {
-                        val etag = validators.etag
-                        val lastModified = validators.lastModified
+                        val etag = validEntityTag(validators.etag)
+                        val lastModified = validLastModified(validators.lastModified)
                         if (etag != null) header("If-None-Match", etag)
                         else if (lastModified != null) header("If-Modified-Since", lastModified)
                     }
                 }.build()
-            val response = client.newCall(request).readResponse { response ->
+            val transport = if (leftOrigin) restricted else client
+            val response = transport.newCall(request).readResponse { response ->
                 if (!allowRedirects && response.request.url != request.url) {
                     throw CalendarInputException("The Mindfulness feed redirected unexpectedly.")
                 }
                 when (val status = response.code) {
                     200 -> {
-                        val body = response.body ?: throw CalendarInputException("The calendar response is empty.")
-                        if (body.contentLength() > MAX_FEED_BYTES) throw oversizedCalendar()
                         DownloadResponse.Feed(DownloadedCalendar(
-                            parseCalendarFeed(readCalendarText(body.byteStream())),
+                            parseCalendarFeed(response.calendarText()),
                             response.validators(resourceKey),
                         ))
                     }
@@ -320,7 +247,11 @@ private suspend fun requestCalendar(
             when (response) {
                 is DownloadResponse.Feed -> return response.calendar
                 DownloadResponse.Unchanged -> return null
-                is DownloadResponse.Redirect -> destination = response.destination
+                is DownloadResponse.Redirect -> {
+                    destination = response.destination
+                    if (!url.sameOrigin(destination)) leftOrigin = true
+                    if (leftOrigin) requirePublicHost(destination)
+                }
             }
         }
     } catch (_: IOException) {
@@ -341,9 +272,14 @@ private sealed interface DownloadResponse {
 
 private val entityTag = Regex("""(?:W/)?"[!#-~]*"""")
 
+private fun validEntityTag(value: String?) = value?.takeIf { it.length <= 1024 && entityTag.matches(it) }
+private fun validLastModified(value: String?) = value?.takeIf {
+    it.length <= 128 && it.isNotBlank() && it.all { char -> char in ' '..'~' }
+}
+
 private fun Response.validators(resourceKey: String): CalendarValidators? {
-    val etag = header("ETag")?.takeIf(entityTag::matches)
-    val lastModified = header("Last-Modified")?.takeIf { it.isNotBlank() && it.all { char -> char in ' '..'~' } }
+    val etag = validEntityTag(header("ETag"))
+    val lastModified = validLastModified(header("Last-Modified"))
     return if (etag == null && lastModified == null) null else CalendarValidators(resourceKey, etag, lastModified)
 }
 

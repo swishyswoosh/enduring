@@ -173,17 +173,28 @@ private fun ReaderPassage(
     }
     val image = picture?.image
     if (excerpt.body.isBlank()) {
-        Box(modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-            when {
-                image != null -> Image(
-                    image, contentDescription = stringResource(R.string.calendar_image_description),
-                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-                )
-                imageUrl != null && picture == null -> {
-                    val loadingLabel = stringResource(R.string.calendar_image_loading)
-                    CircularProgressIndicator(Modifier.semantics { contentDescription = loadingLabel })
+        BoxWithConstraints(modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            val citationHeight = maxHeight / 3
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    when {
+                        image != null -> Image(
+                            image, contentDescription = stringResource(R.string.calendar_image_description),
+                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                        )
+                        imageUrl != null && picture == null -> {
+                            val loadingLabel = stringResource(R.string.calendar_image_loading)
+                            CircularProgressIndicator(Modifier.semantics { contentDescription = loadingLabel })
+                        }
+                        else -> Text(stringResource(R.string.calendar_image_unavailable))
+                    }
                 }
-                else -> Text(stringResource(R.string.calendar_image_unavailable))
+                excerpt.citation?.takeIf { it.isNotBlank() }?.let { citation ->
+                    Box(Modifier.fillMaxWidth().heightIn(max = citationHeight)
+                        .verticalScroll(rememberScrollState())) {
+                        ExcerptCitation(citation, onImage = false, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
             }
         }
         return
@@ -241,7 +252,7 @@ private fun ReaderPassage(
                                 )
                             }
                             excerpt.citation?.takeIf { it.isNotBlank() }?.let {
-                                ExcerptCitation(it, onImage = image != null)
+                                ExcerptCitation(it, onImage = image != null, modifier = Modifier.padding(top = 20.dp))
                             }
                         }
                     }
@@ -263,7 +274,11 @@ private fun ReaderPassage(
 private data class ReaderPicture(val image: ImageBitmap?)
 
 @Composable
-private fun ExcerptCitation(markdown: String, onImage: Boolean) {
+private fun ExcerptCitation(
+    markdown: String,
+    onImage: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val palette = MaterialTheme.colorScheme
     val linkColor = if (onImage) Color(0xFFD5EBFF) else palette.primary
     val citation = remember(markdown, linkColor) {
@@ -287,7 +302,7 @@ private fun ExcerptCitation(markdown: String, onImage: Boolean) {
     }
     SelectionContainer {
         Text(
-            citation, Modifier.padding(top = 20.dp),
+            citation, modifier,
             color = if (onImage) Color(0xFFF1F5F9) else palette.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
