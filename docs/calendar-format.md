@@ -1,8 +1,9 @@
 # JSON calendar format
 
 An Enduring calendar is a UTF-8 JSON file at a direct HTTP(S) URL. Use an
-object with a positive integer `version` and an `entries` array. A file
-containing just the entries array also works.
+object with a positive integer `version` and an `entries` array. You can add
+`description` alongside them as a short plain-text summary of the calendar.
+A file containing just the entries array also works.
 
 ## Entry fields
 
@@ -38,6 +39,7 @@ load, the excerpt still appears.
 ```json
 {
   "version": 1,
+  "description": "Brief prompts and pictures for an everyday pause.",
   "entries": [
     {
       "month": 1,

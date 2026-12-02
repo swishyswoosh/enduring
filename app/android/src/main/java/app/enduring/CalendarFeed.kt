@@ -33,7 +33,11 @@ internal data class CalendarFeedEntry(
     val imageUrl: String?,
 )
 
-internal data class CalendarFeed(val version: Long?, val entries: List<CalendarFeedEntry>) {
+internal data class CalendarFeed(
+    val version: Long?,
+    val entries: List<CalendarFeedEntry>,
+    val description: String? = null,
+) {
     fun entriesByDate(): List<CalendarFeedEntry> =
         entries.sortedWith(compareBy(CalendarFeedEntry::month, CalendarFeedEntry::day))
 }

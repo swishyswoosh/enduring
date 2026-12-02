@@ -39,6 +39,26 @@ class CalendarFeedTest {
         assertEquals(null, legacy.version)
         assertEquals(3L, versioned.version)
         assertEquals(legacy.entries, versioned.entries)
+        assertEquals(null, legacy.description)
+        assertEquals(null, versioned.description)
+    }
+
+    @Test fun retainsThePublisherDescription() {
+        val feed = parseCalendarFeed(
+            """{"version":1,"description":"A brief pause for every day.","entries":[
+                {"month":1,"day":1,"excerpt":"Begin with one breath."}
+            ]}""",
+        )
+        assertEquals("A brief pause for every day.", feed.description)
+        assertEquals("Begin with one breath.", feed.entries.single().body)
+    }
+
+    @Test fun rejectsNonTextCalendarDescriptions() {
+        for (description in listOf("42", "null", "[]", "{}")) {
+            assertThrows(CalendarInputException::class.java) {
+                parseCalendarFeed("""{"version":1,"description":$description,"entries":[]}""")
+            }
+        }
     }
 
     @Test fun rejectsInvalidRevisionNumbers() {

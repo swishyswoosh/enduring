@@ -77,6 +77,7 @@ internal fun parseCalendarFeed(text: String): CalendarFeed = readJson(text) { pa
         CalendarFeed(null, parser.entries())
     } else {
         var version: Long? = null
+        var description: String? = null
         var entries: List<CalendarFeedEntry>? = null
         parser.fields { name ->
             when (name) {
@@ -86,11 +87,17 @@ internal fun parseCalendarFeed(text: String): CalendarFeed = readJson(text) { pa
                     }
                     version = parser.longValue
                 }
+                "description" -> {
+                    if (parser.currentToken() != JsonToken.VALUE_STRING) {
+                        throw CalendarInputException("The calendar description must be text.")
+                    }
+                    description = parser.text
+                }
                 "entries" -> entries = parser.entries()
                 else -> parser.skipBoundedValue()
             }
         }
-        CalendarFeed(version ?: throw invalidFormat(), entries ?: throw invalidFormat())
+        CalendarFeed(version ?: throw invalidFormat(), entries ?: throw invalidFormat(), description)
     }
 }
 

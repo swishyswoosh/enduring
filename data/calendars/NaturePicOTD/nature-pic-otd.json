@@ -1,5 +1,6 @@
 {
  "version": 1,
+ "description": "A daily nature photograph with a caption and credit from Nature Pic of the Day.",
  "entries": [
   {
    "month": 1,
