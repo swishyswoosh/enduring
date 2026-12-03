@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "description": "Daily quotations from writers, artists, and public figures, with photo backdrops.",
   "entries": [
     {
@@ -510,8 +510,8 @@
       "month": 3,
       "day": 13,
       "excerpt": "“The reward for work well done is the opportunity to do more.”\nJonas Salk",
-      "image": "https://images.unsplash.com/photo-1540576240319-c8365e8e35d6?fm=jpg&w=1600&q=80&fit=max",
-      "citation": ""
+      "image": "https://images.unsplash.com/photo-1664218217996-cd66115fe0ec?fm=jpg&w=1600&q=80&fit=max",
+      "citation": "[Image source on Unsplash](https://unsplash.com/photos/a-forest-of-trees-7N2FAdpOTfU)"
     },
     {
       "month": 3,
@@ -1021,8 +1021,8 @@
       "month": 5,
       "day": 25,
       "excerpt": "“Most of the important things in the world have been accomplished by people who have kept on trying when there seemed to be no hope at all.”\nDale Carnegie",
-      "image": "https://images.unsplash.com/photo-1603751721676-b27ee077d37f?fm=jpg&w=1600&q=80&fit=max",
-      "citation": ""
+      "image": "https://images.unsplash.com/photo-1772637396152-3f10ca3fc36a?fm=jpg&w=1600&q=80&fit=max",
+      "citation": "[Image source on Unsplash](https://unsplash.com/photos/waves-crashing-against-rugged-coastal-rocks-g0mdhm19Xr4)"
     },
     {
       "month": 5,
