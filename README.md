@@ -5,7 +5,7 @@ Browse by date, search excerpts, or add a home-screen widget for today’s
 entry. The bundled **Mindfulness** calendar includes an original prompt
 for every date.
 
-<img src="docs/screenshots/reader.png" alt="Enduring reader showing a Mindfulness prompt" width="360">
+<img src="docs/screenshots/mindfulness-calendar.png" alt="Enduring showing a Mindfulness prompt" width="360">
 
 ## Add a custom calendar
 

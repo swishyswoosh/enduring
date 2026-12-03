@@ -10,9 +10,9 @@ A file containing just the entries array also works.
 | Field | What it does |
 | --- | --- |
 | `month` and `day` | Choose when the entry appears. Use whole numbers and a valid month and day. Dates repeat every year, and February 29 appears in leap years. |
-| `excerpt` | Shows text in the reader and widget. The text is searchable offline. |
+| `excerpt` | Shows text in the app and widget. The text is searchable offline. |
 | `image` | Shows a picture from a direct HTTP(S) link. With an excerpt, the picture appears behind the text. |
-| `citation` | Adds an optional citation beneath the excerpt or picture in the reader. Markdown supports emphasis, inline code, and HTTP(S) links. |
+| `citation` | Adds an optional citation beneath the excerpt or picture in the app. Markdown supports emphasis, inline code, and HTTP(S) links. |
 
 To display an entry, include nonblank `excerpt` text, an `image` URL, or both.
 An entry with only a citation is skipped, leaving that day empty.
