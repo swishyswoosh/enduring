@@ -1,0 +1,65 @@
+name: Notify Android catalog
+
+on:
+  release:
+    types: [published, released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Android release tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    if: >-
+      github.repository == 'swishyswoosh/enduring' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'release' && !github.event.release.draft &&
+        !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Wait for the published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v([a-zA-Z0-9_.~-]+)$ ]]; then
+            echo "Expected an Android release tag." >&2
+            exit 1
+          fi
+          asset="Enduring-${BASH_REMATCH[1]}.apk"
+          for attempt in {1..20}; do
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"; then
+              jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .prerelease == false' \
+                "$RUNNER_TEMP/release.json" > /dev/null
+              if jq -e --arg name "$asset" 'any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)' \
+                "$RUNNER_TEMP/release.json" > /dev/null; then
+                exit 0
+              fi
+            fi
+            if (( attempt < 20 )); then sleep 30; fi
+          done
+          echo "The published APK $asset is unavailable. Retry after the upload finishes." >&2
+          exit 1
+      - name: Authenticate to the catalog
+        id: catalog
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CATALOG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CATALOG_APP_PRIVATE_KEY }}
+          owner: swishyswoosh
+          repositories: android-store
+          permission-actions: write
+      - name: Request a catalog check
+        env:
+          GH_TOKEN: ${{ steps.catalog.outputs.token }}
+        run: |
+          gh api --method POST repos/swishyswoosh/android-store/actions/workflows/pages.yml/dispatches \
+            -f ref=main -F return_run_details=true --jq '.html_url'
