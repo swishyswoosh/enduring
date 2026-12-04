@@ -150,11 +150,26 @@ internal suspend fun downloadCalendar(
     } ?: throw CalendarInputException("The calendar download timed out.")
 }
 
-private const val MINDFULNESS_REPOSITORY_ID = 1478838228L
-private const val MINDFULNESS_OWNER_ID = 5091566L
-private const val MINDFULNESS_REPOSITORY = "https://api.github.com/repositories/$MINDFULNESS_REPOSITORY_ID"
-private const val MINDFULNESS_FEED =
-    "$MINDFULNESS_REPOSITORY/contents/data/calendars/Mindfulness/Mindfulness.json?ref=main"
+internal const val ENDURING_REPOSITORY_NAME = "swishyswoosh/enduring"
+internal const val ENDURING_MINDFULNESS_PATH = "data/calendars/Mindfulness/Mindfulness.json"
+private const val ENDURING_REPOSITORY_ID = 1478838228L
+private const val ENDURING_OWNER_ID = 5091566L
+private const val ENDURING_REPOSITORY = "https://api.github.com/repositories/$ENDURING_REPOSITORY_ID"
+private const val MINDFULNESS_FEED = "$ENDURING_REPOSITORY/contents/$ENDURING_MINDFULNESS_PATH?ref=main"
+
+internal suspend fun downloadOfficialCalendars(client: OkHttpClient = publicFeedClient): List<OfficialCalendar> {
+    return try {
+        withTimeoutOrNull(TOTAL_DOWNLOAD_MILLIS) {
+            val repository = requestEnduringJson(client, ENDURING_REPOSITORY)
+            if (!matchesRepository(repository, ENDURING_REPOSITORY_ID, ENDURING_OWNER_ID, ENDURING_REPOSITORY_NAME)) {
+                throw CalendarInputException("Couldn’t verify the Enduring repository.")
+            }
+            parseOfficialCalendarTree(requestEnduringJson(client, "$ENDURING_REPOSITORY/git/trees/main?recursive=1"))
+        } ?: throw CalendarInputException("The Enduring calendar list timed out.")
+    } catch (_: IOException) {
+        throw CalendarInputException("Couldn’t load Enduring calendars.")
+    }
+}
 
 internal suspend fun downloadMindfulness(
     validators: CalendarValidators? = null,
@@ -173,18 +188,9 @@ internal suspend fun downloadMindfulness(
 }
 
 private suspend fun verifyMindfulnessRepository(client: OkHttpClient) {
-    val request = Request.Builder().url(MINDFULNESS_REPOSITORY)
-        .cacheControl(CacheControl.FORCE_NETWORK)
-        .header("Accept", "application/vnd.github+json")
-        .header("Accept-Encoding", "gzip")
-        .build()
     val matches = try {
-        client.newCall(request).readResponse { response ->
-            if (response.code != 200 || response.request.url != request.url) {
-                throw CalendarInputException("Could not verify the Mindfulness repository.")
-            }
-            matchesRepository(response.calendarText(), MINDFULNESS_REPOSITORY_ID, MINDFULNESS_OWNER_ID)
-        }
+        val repository = requestEnduringJson(client, ENDURING_REPOSITORY)
+        matchesRepository(repository, ENDURING_REPOSITORY_ID, ENDURING_OWNER_ID)
     } catch (_: IOException) {
         throw CalendarInputException("Could not verify the Mindfulness repository.")
     } catch (_: CalendarInputException) {
@@ -192,6 +198,20 @@ private suspend fun verifyMindfulnessRepository(client: OkHttpClient) {
     }
     if (!matches) {
         throw CalendarInputException("The Mindfulness repository or owner could not be verified.")
+    }
+}
+
+private suspend fun requestEnduringJson(client: OkHttpClient, url: String): String {
+    val request = Request.Builder().url(url)
+        .cacheControl(CacheControl.FORCE_NETWORK)
+        .header("Accept", "application/vnd.github+json")
+        .header("Accept-Encoding", "gzip")
+        .build()
+    return client.newCall(request).readResponse { response ->
+        if (response.code != 200 || response.request.url != request.url) {
+            throw CalendarInputException("Couldn’t load Enduring calendars.")
+        }
+        response.calendarText()
     }
 }
 

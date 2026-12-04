@@ -2,16 +2,17 @@
 
 Enduring is an Android app for daily excerpts and pictures.
 Browse by date, search excerpts, or add a home-screen widget for today’s
-entry. The bundled **Mindfulness** calendar includes an original prompt
-for every date.
+entry.
 
 <img src="docs/screenshots/mindfulness-calendar.png" alt="Enduring showing a Mindfulness prompt" width="360">
 
-## Add a custom calendar
+## Add a calendar
 
-1. Open **Settings** and choose **Add calendar**.
-2. Enter a short name and a direct HTTP(S) link to a JSON calendar.
-3. Select the calendar you want to use.
+Open **Settings**, choose **Add calendar**, and pick a calendar from the list.
+
+For a custom calendar, choose **Add by URL** and enter a short name and a direct HTTP(S) link to a JSON calendar.
+
+Select the calendar you want to use.
 
 Enduring checks calendars you add for updates daily.
 

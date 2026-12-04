@@ -1,5 +1,9 @@
 package app.enduring
 
+import android.app.Activity
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -15,14 +19,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -86,7 +94,7 @@ private fun CalendarSettings(
     setCalendar: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var editor by remember { mutableStateOf<CalendarEditor?>(null) }
+    var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<SavedCalendar?>(null) }
     var busy by remember { mutableStateOf(false) }
     var dialogError by remember { mutableStateOf<String?>(null) }
@@ -120,17 +128,25 @@ private fun CalendarSettings(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Calendars", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = {
-            editor = CalendarEditor(null)
-            dialogError = null
-        }, enabled = !busy) {
-            Text("Add calendar")
-        }
+        AddCalendarMenu(
+            calendars = calendars,
+            enabled = !busy,
+            addCalendar = { calendar ->
+                launchChange(onError = { listMessage = CalendarMessage(null, it, error = true) }) {
+                    val saved = repository.addCalendar(calendar.name, calendar.url)
+                    listMessage = CalendarMessage(saved.id, "Calendar added.")
+                }
+            },
+            addByUrl = {
+                editorId = NEW_CALENDAR_EDITOR
+                dialogError = null
+            },
+        )
     }
     Column(Modifier.selectableGroup()) {
         calendars.forEach { calendar ->
             key(calendar.id) {
-                val isDefault = calendar.id == selectedCalendarId
+                val isSelected = calendar.id == selectedCalendarId
                 val updatesPaused = refreshFailures.any {
                     it.calendarId == calendar.id && it.blocksUpdates(calendar.url)
                 }
@@ -141,24 +157,24 @@ private fun CalendarSettings(
                 ) {
                     Row(
                         Modifier.weight(1f).selectable(
-                            selected = isDefault,
+                            selected = isSelected,
                             enabled = !busy,
                             role = Role.RadioButton,
                         ) { selectCalendar(calendar.id) }.heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = isDefault, onClick = null, enabled = !busy)
+                        RadioButton(selected = isSelected, onClick = null, enabled = !busy)
                         Text(
                             calendar.name, Modifier.weight(1f).padding(start = 10.dp),
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyLarge,
                         )
-                        if (isDefault) {
-                            Text("Default", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        if (isSelected) {
+                            Text("Selected", color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    if (calendar.url != null || updatesPaused || !isDefault) {
+                    if (calendar.url != null || updatesPaused || !isSelected) {
                         var expanded by remember { mutableStateOf(false) }
                         Box {
                             IconButton(onClick = { expanded = true }, enabled = !busy) {
@@ -168,7 +184,7 @@ private fun CalendarSettings(
                                 if (calendar.url != null) {
                                     DropdownMenuItem(text = { Text("Edit") }, onClick = {
                                         expanded = false
-                                        editor = CalendarEditor(calendar)
+                                        editorId = calendar.id
                                         dialogError = null
                                     })
                                 }
@@ -183,7 +199,7 @@ private fun CalendarSettings(
                                         }
                                     })
                                 }
-                                DropdownMenuItem(text = { Text("Remove") }, enabled = !isDefault, onClick = {
+                                DropdownMenuItem(text = { Text("Remove") }, enabled = !isSelected, onClick = {
                                     expanded = false
                                     removing = calendar
                                     dialogError = null
@@ -206,22 +222,22 @@ private fun CalendarSettings(
             }
         }
     }
-    editor?.let { request ->
+    val editedCalendar = calendars.firstOrNull { it.id == editorId }
+    if (editorId == NEW_CALENDAR_EDITOR || editedCalendar != null) {
         EditCalendarDialog(
-            calendar = request.calendar,
+            calendar = editedCalendar,
             busy = busy,
             error = dialogError,
-            dismiss = { if (!busy) editor = null },
+            dismiss = { if (!busy) editorId = null },
             save = { name, url ->
                 dialogError = null
                 launchChange(onError = { dialogError = it }) {
-                    val existing = request.calendar
-                    val saved = if (existing == null) {
+                    val saved = if (editedCalendar == null) {
                         repository.addCalendar(name, url)
                     } else {
-                        repository.updateCalendar(existing.id, name, url)
+                        repository.updateCalendar(editedCalendar.id, name, url)
                     }
-                    editor = null
+                    editorId = null
                     listMessage = CalendarMessage(saved.id, "Calendar saved.")
                 }
             },
@@ -257,7 +273,85 @@ private fun CalendarSettings(
     }
 }
 
-private data class CalendarEditor(val calendar: SavedCalendar?)
+@Composable
+private fun AddCalendarMenu(
+    calendars: List<SavedCalendar>,
+    enabled: Boolean,
+    addCalendar: (OfficialCalendar) -> Unit,
+    addByUrl: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var catalog by remember { mutableStateOf<List<OfficialCalendar>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(expanded, attempt) {
+        if (expanded && catalog == null) {
+            failed = false
+            try {
+                catalog = downloadOfficialCalendars()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: CalendarInputException) {
+                failed = true
+            }
+        }
+    }
+
+    Box {
+        TextButton(onClick = { expanded = true }, enabled = enabled) {
+            Text("Add calendar")
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            val available = catalog
+            when {
+                failed -> {
+                    DropdownMenuItem(
+                        text = { Text("Couldn’t load Enduring calendars") },
+                        onClick = {},
+                        enabled = false,
+                    )
+                    DropdownMenuItem(text = { Text("Try again") }, onClick = { attempt++ })
+                }
+                available == null -> DropdownMenuItem(
+                    text = { Text("Loading Enduring calendars…") },
+                    onClick = {},
+                    enabled = false,
+                )
+                available.isEmpty() -> DropdownMenuItem(
+                    text = { Text("No Enduring calendars available") },
+                    onClick = {},
+                    enabled = false,
+                )
+                else -> available.forEach { calendar ->
+                    val saved = calendar.isSaved(calendars)
+                    DropdownMenuItem(
+                        text = { Text(calendar.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        enabled = enabled && !saved,
+                        trailingIcon = if (saved) {
+                            { Text("Added", style = MaterialTheme.typography.labelSmall) }
+                        } else null,
+                        onClick = {
+                            expanded = false
+                            addCalendar(calendar)
+                        },
+                    )
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            DropdownMenuItem(
+                text = { Text("Add by URL") },
+                enabled = enabled,
+                onClick = {
+                    expanded = false
+                    addByUrl()
+                },
+            )
+        }
+    }
+}
+
+private const val NEW_CALENDAR_EDITOR = ""
 
 private data class CalendarMessage(val calendarId: String?, val text: String, val error: Boolean = false)
 
@@ -269,8 +363,18 @@ private fun EditCalendarDialog(
     dismiss: () -> Unit,
     save: (name: String, url: String) -> Unit,
 ) {
-    var name by remember(calendar?.id) { mutableStateOf(calendar?.name.orEmpty()) }
-    var url by remember(calendar?.id) { mutableStateOf(calendar?.url.orEmpty()) }
+    var name by rememberSaveable(calendar?.id) { mutableStateOf(calendar?.name.orEmpty()) }
+    var url by rememberSaveable(calendar?.id) { mutableStateOf(calendar?.url.orEmpty()) }
+    val context = LocalContext.current
+    val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val scan = result.data?.getStringExtra(SCANNED_CALENDAR_URL)?.let(::parseCalendarQr)
+            if (scan != null) {
+                url = scan.url
+                if (name.isBlank()) name = scan.suggestedName
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(if (calendar == null) "Add calendar" else "Edit calendar") },
@@ -294,6 +398,18 @@ private fun EditCalendarDialog(
                     enabled = !busy,
                     singleLine = true,
                     label = { Text("Calendar URL") },
+                    trailingIcon = if (calendar == null) {
+                        {
+                            IconButton(
+                                onClick = { scanner.launch(Intent(context, CalendarQrScannerActivity::class.java)) },
+                                enabled = !busy,
+                            ) {
+                                Icon(painterResource(R.drawable.ic_qr_code), contentDescription = "Scan QR code")
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                 )
                 if (busy) {

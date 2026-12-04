@@ -1,0 +1,1 @@
+Image-only entries now show captions, credits, and source links in the app.

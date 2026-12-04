@@ -9,6 +9,7 @@ import com.fasterxml.jackson.core.StreamReadFeature
 import java.io.IOException
 import java.time.DateTimeException
 import java.time.MonthDay
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 internal const val MAX_EXCERPT_CHARS = 32_768
 internal const val MAX_CITATION_CHARS = 4096
@@ -172,12 +173,100 @@ private fun JsonParser.fieldText(name: String, row: Int, limit: Int): String {
     return value
 }
 
-internal fun matchesRepository(text: String, repositoryId: Long, ownerId: Long): Boolean = readJson(text) { parser ->
+private const val PUBLISHED_CALENDARS = "data/calendars/"
+private const val RAW_ENDURING_REPOSITORY = "https://raw.githubusercontent.com/$ENDURING_REPOSITORY_NAME/"
+private const val RAW_MAIN = "${RAW_ENDURING_REPOSITORY}main/"
+private const val RAW_MAIN_REF = "${RAW_ENDURING_REPOSITORY}refs/heads/main/"
+private val calendarNameBoundary = Regex("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+internal data class OfficialCalendar(val name: String, val url: String) {
+    fun isSaved(calendars: List<SavedCalendar>): Boolean {
+        val branchAlias = RAW_MAIN_REF + url.removePrefix(RAW_MAIN)
+        return calendars.any { saved ->
+            saved.url == url || saved.url == branchAlias ||
+                (saved.id == DEFAULT_CALENDAR_ID && url == RAW_MAIN + ENDURING_MINDFULNESS_PATH)
+        }
+    }
+}
+
+internal fun parseOfficialCalendarTree(text: String): List<OfficialCalendar> = readJson(text) { parser ->
+    var complete = false
+    var calendars: List<OfficialCalendar>? = null
+    parser.fields { name ->
+        when (name) {
+            "truncated" -> complete = parser.currentToken() == JsonToken.VALUE_FALSE
+            "tree" -> {
+                if (!parser.isExpectedStartArrayToken) throw invalidFormat()
+                val found = mutableListOf<OfficialCalendar>()
+                while (parser.nextToken() != JsonToken.END_ARRAY) {
+                    var path = ""
+                    var type = ""
+                    var mode = ""
+                    parser.fields { field ->
+                        val value = if (parser.currentToken() == JsonToken.VALUE_STRING) parser.text else {
+                            parser.skipBoundedValue()
+                            ""
+                        }
+                        when (field) {
+                            "path" -> path = value
+                            "type" -> type = value
+                            "mode" -> mode = value
+                        }
+                    }
+                    if (type == "blob" && (mode == "100644" || mode == "100755")) {
+                        officialCalendar(path)?.let(found::add)
+                    }
+                }
+                calendars = found
+            }
+            else -> parser.skipBoundedValue()
+        }
+    }
+    if (!complete) throw CalendarInputException("The Enduring calendar list is incomplete.")
+    (calendars ?: throw invalidFormat()).distinctBy { it.url }.sortedBy { it.name.lowercase() }
+}
+
+private fun officialCalendar(path: String): OfficialCalendar? {
+    if (!path.startsWith(PUBLISHED_CALENDARS) || !path.endsWith(".json", ignoreCase = true)) return null
+    val parts = path.split('/')
+    if (parts.any { part ->
+            part.isEmpty() || part.startsWith('.') || part.contains('\\') ||
+                part.any(Char::isISOControl) || part.safeDisplayText() != part
+        }) return null
+
+    val urlBuilder = RAW_MAIN.toHttpUrl().newBuilder()
+    parts.forEach(urlBuilder::addPathSegment)
+    val url = urlBuilder.build().toString()
+    if (url.length > MAX_URL_LENGTH) return null
+    val stem = parts.last().dropLast(".json".length)
+    val name = when (stem) {
+        "AndIQuote", "PhoneHate" -> stem
+        "nature-pic-otd" -> "Nature Pic of the Day"
+        "ForTodayAndTomorrow" -> "For Today and Tomorrow"
+        else -> stem.replace('-', ' ').replace('_', ' ').replace(calendarNameBoundary, " ")
+            .trim().replaceFirstChar(Char::titlecase)
+    }
+    return name.takeIf(String::isNotBlank)?.let { OfficialCalendar(it, url) }
+}
+
+internal fun matchesRepository(
+    text: String,
+    repositoryId: Long,
+    ownerId: Long,
+    fullName: String? = null,
+): Boolean = readJson(text) { parser ->
     var repositoryMatches = false
     var ownerMatches = false
+    var nameMatches = fullName == null
     parser.fields { name ->
         when (name) {
             "id" -> repositoryMatches = parser.idMatches(repositoryId)
+            "full_name" -> if (fullName != null) {
+                nameMatches = parser.currentToken() == JsonToken.VALUE_STRING && parser.text == fullName
+                if (!nameMatches) parser.skipBoundedValue()
+            } else {
+                parser.skipBoundedValue()
+            }
             "owner" -> parser.fields { field ->
                 if (field == "id") ownerMatches = parser.idMatches(ownerId)
                 else parser.skipBoundedValue()
@@ -185,7 +274,7 @@ internal fun matchesRepository(text: String, repositoryId: Long, ownerId: Long):
             else -> parser.skipBoundedValue()
         }
     }
-    repositoryMatches && ownerMatches
+    repositoryMatches && ownerMatches && nameMatches
 }
 
 private fun JsonParser.idMatches(expected: Long): Boolean {

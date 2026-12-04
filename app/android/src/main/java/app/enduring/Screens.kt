@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.DayOfWeek
@@ -89,7 +91,6 @@ fun ReaderScreen(
     theme: EnduringPalette,
     passageTextSize: PassageTextSize?,
     setPassageTextSize: (PassageTextSize?) -> Unit,
-    chooseCalendar: () -> Unit,
     changeDate: (LocalDate) -> Unit,
 ) {
     val result by key(calendar.id, date) {
@@ -119,7 +120,6 @@ fun ReaderScreen(
             }
             .padding(horizontal = 22.dp),
     ) {
-        CalendarButton(calendar.name, chooseCalendar)
         val dateButtonSize = Modifier.size(width = 52.dp, height = 28.dp)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { changeDate(date.minusDays(1)) }, modifier = dateButtonSize) {
@@ -180,6 +180,7 @@ private fun ReaderPassage(
         }
     }
     val image = picture?.image
+    val citation = excerpt.citation?.takeIf { it.isNotBlank() }
     if (excerpt.body.isBlank()) {
         BoxWithConstraints(modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             val citationHeight = maxHeight / 3
@@ -197,11 +198,12 @@ private fun ReaderPassage(
                         else -> Text(stringResource(R.string.calendar_image_unavailable))
                     }
                 }
-                excerpt.citation?.takeIf { it.isNotBlank() }?.let { citation ->
-                    Box(Modifier.fillMaxWidth().heightIn(max = citationHeight)
-                        .verticalScroll(rememberScrollState())) {
-                        ExcerptCitation(citation, modifier = Modifier.padding(top = 8.dp))
-                    }
+                if (citation != null) {
+                    ExcerptCitation(
+                        citation,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = citationHeight)
+                            .verticalScroll(rememberScrollState()).padding(top = 8.dp),
+                    )
                 }
             }
         }
@@ -240,46 +242,64 @@ private fun ReaderPassage(
             }
         }
         val shape = RoundedCornerShape(if (sage) 20.dp else 0.dp)
-        val viewport = if (image != null) Modifier.padding(vertical = verticalPadding).clip(shape) else Modifier
-        Column(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.fillMaxWidth().weight(1f).then(viewport),
-                contentAlignment = if (image == null) Alignment.TopStart else Alignment.CenterStart,
+        val passage: @Composable () -> Unit = {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = when {
+                    backdropColors != null -> backdropColors.mask
+                    sage -> Color(0xFFF7F8EE)
+                    else -> palette.surface
+                },
+                shape = if (backdropColors != null) RoundedCornerShape(12.dp) else shape,
             ) {
-                if (image != null) {
+                SelectionContainer(Modifier.padding(cardPadding)) {
+                    Text(
+                        excerpt.body,
+                        color = backdropColors?.text ?: Color.Unspecified,
+                        style = template.withPassageTextSize(size),
+                    )
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize()) {
+            if (image != null && backdropColors != null) {
+                Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = verticalPadding).clip(shape)) {
                     Image(image, contentDescription = null, modifier = Modifier.matchParentSize(),
                         contentScale = ContentScale.Crop)
-                }
-                val passageViewport = when {
-                    limitToHalf -> Modifier.fillMaxWidth().heightIn(max = with(density) { viewportHeight.toDp() })
-                    image != null -> Modifier.fillMaxWidth()
-                    else -> Modifier.fillMaxSize()
-                }
-                Column(passageViewport.padding(horizontal = maskInset).verticalScroll(rememberScrollState())
-                    .padding(vertical = if (image == null) verticalPadding else 0.dp)) {
-                    Surface(
-                        color = when {
-                            backdropColors != null -> backdropColors.mask
-                            sage -> Color(0xFFF7F8EE)
-                            else -> palette.surface
+                    BackdropText(
+                        passage = {
+                            val passageViewport = if (limitToHalf) {
+                                Modifier.heightIn(max = with(density) { viewportHeight.toDp() })
+                            } else {
+                                Modifier
+                            }
+                            Box(passageViewport.padding(horizontal = maskInset).verticalScroll(rememberScrollState())) {
+                                passage()
+                            }
                         },
-                        shape = if (backdropColors != null) RoundedCornerShape(12.dp) else shape,
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(cardPadding)) {
-                            SelectionContainer {
-                                Text(
-                                    excerpt.body,
-                                    color = backdropColors?.text ?: Color.Unspecified,
-                                    style = template.withPassageTextSize(size),
-                                )
-                            }
-                            excerpt.citation?.takeIf { it.isNotBlank() }?.let {
+                        citation = {
+                            if (citation != null) {
                                 ExcerptCitation(
-                                    it,
-                                    modifier = Modifier.padding(top = 20.dp),
-                                    backdropText = backdropColors?.text,
+                                    citation,
+                                    modifier = Modifier.padding(end = 8.dp, bottom = 8.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    backdropText = backdropColors.text,
                                 )
                             }
+                        },
+                    )
+                }
+            } else {
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                            .heightIn(min = maxHeight).padding(vertical = verticalPadding),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        passage()
+                        if (citation != null) {
+                            ExcerptCitation(citation, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                         }
                     }
                 }
@@ -293,6 +313,28 @@ private fun ReaderPassage(
                 }
                 PassageSizeControls(selectedSize, size, setSize, compact = true)
             }
+        }
+    }
+}
+
+@Composable
+private fun BackdropText(passage: @Composable () -> Unit, citation: @Composable () -> Unit) {
+    Layout(
+        modifier = Modifier.fillMaxSize(),
+        content = {
+            Box { passage() }
+            Box { citation() }
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        // A scrollable credit can use at most a quarter of the backdrop, so the centered
+        // excerpt keeps the half-height viewport used for its automatic font size.
+        val credit = measurables[1].measure(Constraints(maxWidth = width, maxHeight = height / 4))
+        val excerpt = measurables[0].measure(Constraints(maxWidth = width, maxHeight = height - 2 * credit.height))
+        layout(width, height) {
+            excerpt.place(0, (height - excerpt.height) / 2)
+            credit.place(width - credit.width, height - credit.height)
         }
     }
 }
@@ -330,7 +372,8 @@ private fun ExcerptCitation(
         Text(
             citation, modifier,
             color = backdropText ?: palette.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+            textAlign = TextAlign.Right,
         )
     }
 }

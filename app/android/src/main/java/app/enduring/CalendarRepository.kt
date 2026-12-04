@@ -174,7 +174,7 @@ class CalendarRepository internal constructor(
         defaultCalendarLock.withLock {
             val defaultId = preferences.calendarId
             if (id == defaultId || dao.calendar(defaultId) == null) {
-                throw CalendarInputException("Choose another default calendar before removing this one.")
+                throw CalendarInputException("Select another calendar before removing this one.")
             }
             lockFor(id).withLock { dao.deleteCalendar(id) }
         }

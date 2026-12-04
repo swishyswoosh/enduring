@@ -283,7 +283,7 @@ private fun EnduringApp(
             when (section) {
                 Section.Today -> ReaderScreen(
                     repository, readerCalendar, date, theme, passageTextSize, setPassageTextSize,
-                    { showCalendars = true }, setDate,
+                    setDate,
                 )
                 Section.Calendar -> CalendarScreen(
                     date, today, selectedCalendar, calendarMonth?.let(LocalDate::ofEpochDay) ?: date.withDayOfMonth(1),
@@ -309,9 +309,8 @@ private fun EnduringApp(
             }
         }
     }
-    if (showCalendars) {
-        val shownCalendar = if (section == Section.Calendar) selectedCalendar else readerCalendar
-        CalendarSheet(calendars, shownCalendar.id, allowAll = false, dismiss = { showCalendars = false }) {
+    if (showCalendars && section == Section.Calendar) {
+        CalendarSheet(calendars, selectedCalendar.id, allowAll = false, dismiss = { showCalendars = false }) {
             it?.let(chooseCalendar)
             showCalendars = false
         }

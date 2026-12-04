@@ -1,6 +1,6 @@
 Material Icons by Google
 https://github.com/google/material-design-icons
-Dark Mode and Light Mode converted from SVG to Android vector drawables.
+Dark Mode, Light Mode, and QR Code converted from SVG to Android vector drawables.
 
 
                                  Apache License
