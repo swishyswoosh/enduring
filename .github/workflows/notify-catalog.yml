@@ -55,11 +55,11 @@ jobs:
           client-id: ${{ vars.CATALOG_APP_CLIENT_ID }}
           private-key: ${{ secrets.CATALOG_APP_PRIVATE_KEY }}
           owner: swishyswoosh
-          repositories: android-store
+          repositories: flux
           permission-actions: write
       - name: Request a catalog check
         env:
           GH_TOKEN: ${{ steps.catalog.outputs.token }}
         run: |
-          gh api --method POST repos/swishyswoosh/android-store/actions/workflows/pages.yml/dispatches \
+          gh api --method POST repos/swishyswoosh/flux/actions/workflows/pages.yml/dispatches \
             -f ref=main -F return_run_details=true --jq '.html_url'
