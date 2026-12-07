@@ -8,14 +8,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
+import android.text.TextUtils
 import android.util.Log
 import android.util.SizeF
+import android.view.View
+import android.widget.TextView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,12 +53,13 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.wrapContentHeight
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -60,6 +67,8 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -174,7 +183,7 @@ private suspend fun loadWidgetExcerpt(context: Context, widgetId: Int, calendarI
     val speech = body?.let {
         open(WidgetSpeechActivity::class.java, "speech").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    val dateLabel = date.formatDate("MMMMd", context.resources.configuration.locales[0])
+    val dateLabel = date.format(DateTimeFormatter.ofPattern("d MMM", context.resources.configuration.locales[0]))
     return WidgetExcerpt(dateLabel, calendarName, body?.let(::widgetExcerptPreview), excerpt?.imageUrl, launch, speech)
 }
 
@@ -206,69 +215,140 @@ private fun ExcerptCard(
 ) {
     val context = LocalContext.current
     val openExcerpt = actionStartActivity(entry.launch)
-    val compact = LocalSize.current.width < 220.dp
-    val sidePadding = if (compact) 12.dp else 16.dp
-    val headingSize = if (compact) 16.sp else 18.sp
-    val bodySize = if (compact) 15.sp else 16.sp
+    val size = LocalSize.current
+    val compact = size.width < 220.dp
+    val sidePadding = if (compact) 6.dp else 16.dp
+    val headingSize = if (compact) 13 else 16
+    val normalBodySize = if (compact) 15 else 16
+    val topPadding = 3.dp
+    val bottomPadding = 3.dp
+    val headingPadding = 3.dp
+    val speechSize = 36.dp
+    val speechSpace = if (entry.speech == null) 0.dp else speechSize
+    val backdropInset = 4.dp
+    val maskSidePadding = 6.dp
+    val maskVerticalPadding = 4.dp
+    val preview = entry.preview
+    val hasBackdrop = !entry.imageUrl.isNullOrBlank()
+    val fontScale = context.resources.configuration.fontScale
+    val (title, bodySize) = remember(context, size, fontScale, entry.dateLabel, entry.calendarName, speechSpace, hasBackdrop, preview?.text) {
+        val density = context.resources.displayMetrics.density
+        fun Dp.px() = (value * density).roundToInt()
+        val headingFont = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        val textView = TextView(context).apply {
+            textDirection = View.TEXT_DIRECTION_LOCALE
+            typeface = headingFont
+            textSize = headingSize.toFloat()
+        }
+        val cardWidth = size.width.px() - 2 * sidePadding.px()
+        val widgetTitle = entry.calendarName?.let { calendarName ->
+            val suffix = " - ${entry.dateLabel}"
+            val nameWidth = (cardWidth - textView.paint.measureText(suffix)).coerceAtLeast(0f)
+            "${TextUtils.ellipsize(calendarName, textView.paint, nameWidth, TextUtils.TruncateAt.END)}$suffix"
+        } ?: entry.dateLabel
+        val headerHeight = textView.heightFor(widgetTitle, cardWidth, headingSize, headingFont, maxLines = 1) +
+            2 * headingPadding.px()
+        val fittedSize = preview?.let {
+            val horizontalInset = if (hasBackdrop) 2 * (backdropInset.px() + maskSidePadding.px()) else 0
+            val verticalInset = if (hasBackdrop) 2 * maskVerticalPadding.px() else 0
+            val width = cardWidth - horizontalInset
+            val height = size.height.px() - topPadding.px() - bottomPadding.px() - headerHeight -
+                speechSpace.px() - verticalInset
+            // Widget sizes come from the launcher. Keep the normal body sizes as ceilings.
+            (normalBodySize downTo (PassageTextSize.MIN + 1)).firstOrNull { candidate ->
+                textView.heightFor(it.text, width, candidate, Typeface.SERIF) <= height
+            } ?: PassageTextSize.MIN
+        } ?: normalBodySize
+        widgetTitle to fittedSize
+    }
     Column(
         GlanceModifier.fillMaxSize()
             .background(ImageProvider(R.drawable.widget_card), ContentScale.FillBounds, ColorFilter.tint(colors.surface))
-            .padding(start = sidePadding, end = sidePadding, top = 5.dp, bottom = 10.dp),
+            .padding(top = topPadding, bottom = bottomPadding),
     ) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                entry.dateLabel, GlanceModifier.defaultWeight().clickable(openExcerpt).padding(vertical = 7.dp),
-                style = TextStyle(color = colors.text, fontSize = headingSize, fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif),
-                maxLines = 1,
-            )
-            entry.speech?.let { speech ->
-                Image(
-                    ImageProvider(R.drawable.ic_volume_up),
-                    context.getString(R.string.widget_read_aloud),
-                    GlanceModifier.size(42.dp).clickable(actionStartActivity(speech)).padding(10.dp),
-                    colorFilter = ColorFilter.tint(colors.text),
-                )
-            }
-        }
-        entry.calendarName?.let { name ->
-            Text(
-                name, GlanceModifier.fillMaxWidth().clickable(openExcerpt).padding(bottom = 6.dp),
-                style = TextStyle(color = colors.secondaryText, fontSize = 12.sp),
-                maxLines = 2,
-            )
-        }
+        Text(
+            title, GlanceModifier.fillMaxWidth().clickable(openExcerpt)
+                .padding(start = sidePadding, end = sidePadding, top = headingPadding, bottom = headingPadding),
+            style = TextStyle(
+                color = colors.text, fontSize = headingSize.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif,
+            ),
+            maxLines = 1,
+        )
         val bitmap = picture.bitmap
         val pictureOnly = entry.preview == null && entry.imageUrl != null
-        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+        val body = GlanceModifier.fillMaxSize().padding(start = sidePadding, end = sidePadding)
+        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.BottomEnd) {
             if (bitmap != null) {
                 Image(
                     ImageProvider(bitmap),
                     contentDescription = if (pictureOnly) context.getString(R.string.calendar_image_description) else null,
-                    modifier = if (pictureOnly) GlanceModifier.fillMaxSize().clickable(openExcerpt)
-                        else GlanceModifier.fillMaxSize(),
+                    modifier = if (pictureOnly) body.clickable(openExcerpt) else body,
                     contentScale = if (pictureOnly) ContentScale.Fit else ContentScale.Crop,
                 )
             }
             if (pictureOnly && bitmap == null) {
                 val label = if (picture.loading) R.string.calendar_image_loading else R.string.calendar_image_unavailable
-                Text(context.getString(label), GlanceModifier.clickable(openExcerpt), style = TextStyle(color = colors.text))
+                Box(body, contentAlignment = Alignment.Center) {
+                    Text(context.getString(label), GlanceModifier.clickable(openExcerpt), style = TextStyle(color = colors.text))
+                }
             }
             if (!pictureOnly) {
-                val viewport = GlanceModifier.fillMaxWidth().wrapContentHeight()
-                val row = GlanceModifier.fillMaxWidth()
-                WidgetExcerptText(
-                    entry.preview,
-                    openExcerpt,
-                    if (bitmap == null) colors else colors.copy(text = backdropColors.text, secondaryText = backdropColors.text),
-                    bodySize,
-                    modifier = if (bitmap == null) viewport else viewport.padding(horizontal = 4.dp),
-                    textRow = if (bitmap == null) row else row.background(backdropColors.mask)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                )
+                Box(body.padding(bottom = speechSpace), contentAlignment = Alignment.Center) {
+                    val viewport = GlanceModifier.fillMaxWidth().wrapContentHeight()
+                    val row = GlanceModifier.fillMaxWidth().let {
+                        if (bitmap == null) it else it.background(backdropColors.mask)
+                    }
+                    WidgetExcerptText(
+                        preview,
+                        openExcerpt,
+                        if (bitmap == null) colors else colors.copy(text = backdropColors.text, secondaryText = backdropColors.text),
+                        bodySize.sp,
+                        modifier = if (hasBackdrop) viewport.padding(horizontal = backdropInset) else viewport,
+                        textRow = if (hasBackdrop) row.padding(horizontal = maskSidePadding, vertical = maskVerticalPadding) else row,
+                    )
+                }
+            }
+            entry.speech?.let { speech ->
+                val label = context.getString(R.string.widget_read_aloud)
+                Box(GlanceModifier.padding(end = 8.dp)) {
+                    Box(
+                        GlanceModifier.size(speechSize).clickable(actionStartActivity(speech))
+                            .semantics { contentDescription = label },
+                        contentAlignment = Alignment.BottomEnd,
+                    ) {
+                        Box(GlanceModifier.padding(bottom = 4.dp)) {
+                            Image(
+                                ImageProvider(R.drawable.ic_volume_up),
+                                contentDescription = null,
+                                GlanceModifier.size(18.dp)
+                                    .background(ImageProvider(R.drawable.widget_card), ContentScale.FillBounds, ColorFilter.tint(colors.surface))
+                                    .padding(2.dp),
+                                colorFilter = ColorFilter.tint(colors.text),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+private fun TextView.heightFor(
+    value: String,
+    width: Int,
+    size: Int,
+    font: Typeface,
+    maxLines: Int = Int.MAX_VALUE,
+): Int {
+    typeface = font
+    textSize = size.toFloat()
+    text = value
+    this.maxLines = maxLines
+    measure(
+        View.MeasureSpec.makeMeasureSpec(width.coerceAtLeast(1), View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+    )
+    return measuredHeight
 }
 
 @Composable
