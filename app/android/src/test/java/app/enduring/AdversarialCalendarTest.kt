@@ -88,12 +88,12 @@ class AdversarialCalendarTest {
 
     @Test fun untrustedMetadataCannotOverrideThePinnedRepositoryOwner() = runBlocking {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val data = if (chain.request().url.encodedPath.endsWith("1478838228"))
-                """{"id":1478838228,"owner":{"id":123,"id":5091566}}""" else "[]"
+            assertEquals("/repositories/1486333407", chain.request().url.encodedPath)
+            val data = """{"id":1486333407,"full_name":"swishyswoosh/enduring-calendars","owner":{"id":123,"id":5091566}}"""
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(200).message("OK").body(data.toResponseBody()).build()
         }.build()
-        assertTrue(runCatching { downloadMindfulness(client = client) }.exceptionOrNull() is CalendarInputException)
+        assertTrue(runCatching { downloadOfficialCalendars(client) }.exceptionOrNull() is CalendarInputException)
     }
 
     @Test fun compressedCalendarsRespectBothDownloadAndExpandedSizeLimits() = runBlocking {

@@ -103,6 +103,40 @@ class CalendarStorageSecurityTest {
         }
     }
 
+    @Test fun scheduledRefreshKeepsTheLatestVersionedCopy() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        markNetworkConnected(context)
+        val store = ExcerptStore.open(context)
+        try {
+            val repo = CalendarRepository(context, store)
+            fun feed(version: Int, text: String): String =
+                """{"version":$version,"entries":[{"month":3,"day":1,"excerpt":"$text"}]}"""
+            ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+                val listener = serveCalendars(
+                    server, feed(2, "Keep this copy."), feed(2, "Same version."),
+                    feed(1, "Older version."), feed(3, "Newer version."), feed(1, "A different feed."),
+                )
+                val origin = "http://localhost:${server.localPort}"
+                val saved = repo.addCalendar("Saved", "$origin/feed")
+                repeat(2) {
+                    repo.refreshRemoteCalendars()
+                    assertEquals("Keep this copy.", repo.forDate(saved.id, 3, 1)?.body)
+                    assertEquals(2L, store.calendars().feedState(saved.id)?.version)
+                }
+                repo.refreshRemoteCalendars()
+                assertEquals("Newer version.", repo.forDate(saved.id, 3, 1)?.body)
+                assertEquals(3L, store.calendars().feedState(saved.id)?.version)
+                val replaced = repo.updateCalendar(saved.id, saved.name, "$origin/replacement")
+                listener.join(3000)
+                assertEquals("$origin/replacement", replaced.url)
+                assertEquals("A different feed.", repo.forDate(saved.id, 3, 1)?.body)
+                assertEquals(1L, store.calendars().feedState(saved.id)?.version)
+            }
+        } finally {
+            store.close()
+        }
+    }
+
     @Test fun renamingAnOlderPublicCalendarCanStillBeDoneOffline() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
         val store = ExcerptStore.open(context)

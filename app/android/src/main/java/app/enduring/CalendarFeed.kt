@@ -126,7 +126,7 @@ private fun Response.calendarText(): String {
 
 private fun oversizedCalendar() = CalendarInputException("The calendar exceeds the 2 MB download limit.")
 
-private val feedClient = OkHttpClient.Builder()
+internal val feedClient = OkHttpClient.Builder()
     .followRedirects(false)
     .followSslRedirects(false)
     .connectTimeout(HTTP_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
@@ -150,54 +150,24 @@ internal suspend fun downloadCalendar(
     } ?: throw CalendarInputException("The calendar download timed out.")
 }
 
-internal const val ENDURING_REPOSITORY_NAME = "swishyswoosh/enduring"
-internal const val ENDURING_MINDFULNESS_PATH = "data/calendars/Mindfulness/Mindfulness.json"
-private const val ENDURING_REPOSITORY_ID = 1478838228L
+internal const val ENDURING_CATALOG_REPOSITORY_NAME = "swishyswoosh/enduring-calendars"
+private const val ENDURING_CATALOG_REPOSITORY_ID = 1486333407L
 private const val ENDURING_OWNER_ID = 5091566L
-private const val ENDURING_REPOSITORY = "https://api.github.com/repositories/$ENDURING_REPOSITORY_ID"
-private const val MINDFULNESS_FEED = "$ENDURING_REPOSITORY/contents/$ENDURING_MINDFULNESS_PATH?ref=main"
+private const val ENDURING_CATALOG_REPOSITORY = "https://api.github.com/repositories/$ENDURING_CATALOG_REPOSITORY_ID"
 
 internal suspend fun downloadOfficialCalendars(client: OkHttpClient = publicFeedClient): List<OfficialCalendar> {
     return try {
         withTimeoutOrNull(TOTAL_DOWNLOAD_MILLIS) {
-            val repository = requestEnduringJson(client, ENDURING_REPOSITORY)
-            if (!matchesRepository(repository, ENDURING_REPOSITORY_ID, ENDURING_OWNER_ID, ENDURING_REPOSITORY_NAME)) {
-                throw CalendarInputException("Couldn’t verify the Enduring repository.")
+            val repository = requestEnduringJson(client, ENDURING_CATALOG_REPOSITORY)
+            if (!matchesRepository(repository, ENDURING_CATALOG_REPOSITORY_ID, ENDURING_OWNER_ID, ENDURING_CATALOG_REPOSITORY_NAME)) {
+                throw CalendarInputException("Couldn’t verify the Enduring calendar repository.")
             }
-            parseOfficialCalendarTree(requestEnduringJson(client, "$ENDURING_REPOSITORY/git/trees/main?recursive=1"))
+            parseOfficialCalendarTree(
+                requestEnduringJson(client, "$ENDURING_CATALOG_REPOSITORY/git/trees/main?recursive=1"),
+            )
         } ?: throw CalendarInputException("The Enduring calendar list timed out.")
     } catch (_: IOException) {
         throw CalendarInputException("Couldn’t load Enduring calendars.")
-    }
-}
-
-internal suspend fun downloadMindfulness(
-    validators: CalendarValidators? = null,
-    client: OkHttpClient = publicFeedClient,
-): CalendarCheck {
-    return withTimeoutOrNull(TOTAL_DOWNLOAD_MILLIS) {
-        verifyMindfulnessRepository(client)
-        val calendar = requestCalendar(
-            URI(MINDFULNESS_FEED), client, validators,
-            allowRedirects = false,
-            accept = "application/vnd.github.raw+json",
-        )
-        verifyMindfulnessRepository(client)
-        CalendarCheck(calendar)
-    } ?: throw CalendarInputException("The Mindfulness update timed out.")
-}
-
-private suspend fun verifyMindfulnessRepository(client: OkHttpClient) {
-    val matches = try {
-        val repository = requestEnduringJson(client, ENDURING_REPOSITORY)
-        matchesRepository(repository, ENDURING_REPOSITORY_ID, ENDURING_OWNER_ID)
-    } catch (_: IOException) {
-        throw CalendarInputException("Could not verify the Mindfulness repository.")
-    } catch (_: CalendarInputException) {
-        throw CalendarInputException("Could not verify the Mindfulness repository.")
-    }
-    if (!matches) {
-        throw CalendarInputException("The Mindfulness repository or owner could not be verified.")
     }
 }
 
@@ -219,8 +189,6 @@ private suspend fun requestCalendar(
     url: URI,
     client: OkHttpClient,
     validators: CalendarValidators?,
-    allowRedirects: Boolean = true,
-    accept: String = "application/json, text/json;q=0.9, text/plain;q=0.8",
     redirectedClient: OkHttpClient = client,
 ): DownloadedCalendar? {
     var destination = url
@@ -231,7 +199,7 @@ private suspend fun requestCalendar(
             val resourceKey = calendarResourceKey(destination.toASCIIString())
             val request = Request.Builder().url(destination.toASCIIString())
                 .cacheControl(CacheControl.FORCE_NETWORK)
-                .header("Accept", accept)
+                .header("Accept", "application/json, text/json;q=0.9, text/plain;q=0.8")
                 .header("Accept-Encoding", "gzip")
                 .apply {
                     // A redirect can point to a different edition or release.
@@ -244,9 +212,6 @@ private suspend fun requestCalendar(
                 }.build()
             val transport = if (leftOrigin) restricted else client
             val response = transport.newCall(request).readResponse { response ->
-                if (!allowRedirects && response.request.url != request.url) {
-                    throw CalendarInputException("The Mindfulness feed redirected unexpectedly.")
-                }
                 when (val status = response.code) {
                     200 -> {
                         DownloadResponse.Feed(DownloadedCalendar(
@@ -261,7 +226,6 @@ private suspend fun requestCalendar(
                         DownloadResponse.Unchanged
                     }
                     301, 302, 303, 307, 308 -> {
-                        if (!allowRedirects) throw CalendarInputException("The Mindfulness feed redirected unexpectedly.")
                         if (hop == MAX_REDIRECTS) throw CalendarInputException("The calendar server redirected too many times.")
                         DownloadResponse.Redirect(calendarRedirect(destination, response.header("Location")))
                     }

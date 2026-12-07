@@ -207,7 +207,7 @@ internal interface CalendarDao {
         SavedCalendar::class, StoredExcerpt::class, ExcerptIndex::class,
         CalendarFeedState::class, CalendarRefreshFailure::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 internal abstract class ExcerptStore : RoomDatabase() {
@@ -276,8 +276,20 @@ internal abstract class ExcerptStore : RoomDatabase() {
             }
         }
 
+        private val migrateMindfulnessUrl = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE calendar SET url = ? WHERE id = ? AND url IS NULL",
+                    arrayOf(MINDFULNESS_CALENDAR_URL, DEFAULT_CALENDAR_ID),
+                )
+            }
+        }
+
         fun open(context: Context): ExcerptStore = Room.databaseBuilder(
             context.applicationContext, ExcerptStore::class.java, "calendars.db",
-        ).addMigrations(migrateFeedState, migrateRefreshFailures, migrateFailureWindow, migrateImages, migrateOriginAddress).build()
+        ).addMigrations(
+            migrateFeedState, migrateRefreshFailures, migrateFailureWindow, migrateImages,
+            migrateOriginAddress, migrateMindfulnessUrl,
+        ).build()
     }
 }

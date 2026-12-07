@@ -12,15 +12,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 
 const val DEFAULT_CALENDAR_ID = "bundled"
-
-internal fun shouldInstallBundledFeed(assetVersion: Long?, downloaded: CalendarFeedState?): Boolean =
-    downloaded == null || (assetVersion != null && assetVersion > (downloaded.version ?: 0))
 
 class CalendarRepository internal constructor(
     private val context: Context,
     private val store: ExcerptStore,
+    private val client: OkHttpClient = feedClient,
 ) {
     private val dao = store.calendars()
     private val preferences = EnduringPreferences(context)
@@ -33,39 +32,37 @@ class CalendarRepository internal constructor(
 
     internal fun observeRefreshFailures(): Flow<List<CalendarRefreshFailure>> = dao.observeRefreshFailures()
 
-    // The app can ship a revised asset over an existing installation.
-    private var bundledCalendarReady = false
+    private var initialCalendarReady = false
 
     suspend fun ensureDefault() = lockFor(DEFAULT_CALENDAR_ID).withLock {
-        if (bundledCalendarReady) return@withLock
-        val saved = dao.calendar(DEFAULT_CALENDAR_ID)
-        if (saved == null && dao.firstCalendar() != null) {
-            // A replacement calendar remains after the user removes the bundled calendar.
-            bundledCalendarReady = true
+        if (initialCalendarReady) return@withLock
+        if (dao.firstCalendar() != null) {
+            initialCalendarReady = true
             return@withLock
         }
-        val bundled = SavedCalendar(DEFAULT_CALENDAR_ID, "Mindfulness", url = null)
-        val asset = withContext(Dispatchers.IO) {
+        val endpoint = validateCalendarUrl(MINDFULNESS_CALENDAR_URL)
+        val check = if (hasNetwork()) {
+            try {
+                downloadCalendar(endpoint, client = client)
+            } catch (_: CalendarInputException) {
+                null
+            }
+        } else null
+        val initial = check?.calendar ?: withContext(Dispatchers.IO) {
             val text = context.assets.open("default-calendar.json").use { readCalendarText(it) }
-            parseCalendarFeed(text)
+            DownloadedCalendar(parseCalendarFeed(text), validators = null)
         }
+        val selected = SavedCalendar(
+            DEFAULT_CALENDAR_ID, "Mindfulness", endpoint.toASCIIString(), check?.connectedPrivatePeer,
+        )
         store.withTransaction {
-            if (saved == null) {
-                dao.insertCalendar(bundled)
-                insertExcerpts(DEFAULT_CALENDAR_ID, asset.entriesByDate())
-            } else {
-                if (saved != bundled) dao.updateCalendar(bundled)
-                val downloaded = dao.feedState(DEFAULT_CALENDAR_ID)
-                if (shouldInstallBundledFeed(asset.version, downloaded)) {
-                    val entries = asset.entriesByDate()
-                    if (dao.calendarEntries(DEFAULT_CALENDAR_ID) != entries) {
-                        replaceExcerpts(DEFAULT_CALENDAR_ID, entries)
-                    }
-                    if (downloaded != null) dao.deleteFeedState(DEFAULT_CALENDAR_ID)
-                }
+            if (dao.firstCalendar() == null) {
+                dao.insertCalendar(selected)
+                insertExcerpts(selected.id, initial.feed.entriesByDate())
+                saveFeedState(selected.id, initial, previous = null)
             }
         }
-        bundledCalendarReady = true
+        initialCalendarReady = true
     }
 
     suspend fun calendar(id: String): SavedCalendar? = dao.calendar(id)
@@ -80,7 +77,7 @@ class CalendarRepository internal constructor(
     suspend fun addCalendar(name: String, url: String): SavedCalendar {
         val displayName = calendarName(name)
         val endpoint = validateCalendarUrl(url)
-        val check = downloadCalendar(endpoint)
+        val check = downloadCalendar(endpoint, client = client)
         val downloaded = checkNotNull(check.calendar)
         val calendar = SavedCalendar(UUID.randomUUID().toString(), displayName, endpoint.toASCIIString(), check.connectedPrivatePeer)
         store.withTransaction {
@@ -96,21 +93,22 @@ class CalendarRepository internal constructor(
         val displayName = calendarName(name)
         val endpoint = validateCalendarUrl(url)
         val saved = lockFor(id).withLock {
-            val previous = editableCalendar(id)
+            val previous = dao.calendar(id) ?: throw CalendarInputException("This calendar no longer exists.")
             val updated = previous.copy(name = displayName, url = endpoint.toASCIIString())
+            val sameUrl = updated.url == previous.url
             val renamed = updated.name != previous.name
             val publicRename = renamed && savedOriginAddress(endpoint, previous.privateOriginAddress) == ""
             val verifiedPublic = previous.privateOriginAddress == "" && dao.refreshFailure(id) == null
-            if (updated.url == previous.url && (publicRename || verifiedPublic)) {
+            if (sameUrl && (publicRename || verifiedPublic)) {
                 if (renamed) dao.updateCalendar(updated)
                 updated
             } else {
-                val check = downloadCalendar(endpoint)
+                val check = downloadCalendar(endpoint, client = client)
                 val downloaded = checkNotNull(check.calendar)
                 val confirmed = updated.copy(privateOriginAddress = check.connectedPrivatePeer)
                 store.withTransaction {
                     dao.updateCalendar(confirmed)
-                    applyFeed(id, downloaded, dao.feedState(id))
+                    applyFeed(id, downloaded, dao.feedState(id), sameUrl)
                     dao.clearRefreshFailure(id)
                 }
                 confirmed
@@ -123,22 +121,18 @@ class CalendarRepository internal constructor(
     private suspend fun refreshCalendar(id: String) {
         val changed = lockFor(id).withLock {
             val calendar = dao.calendar(id) ?: throw CalendarInputException("This calendar no longer exists.")
-            val url = calendar.url
+            val url = calendar.url ?: throw CalendarInputException("This calendar has no update URL.")
             val failure = dao.refreshFailure(id)
             if (failure?.blocksUpdates(url) == true) throw updatesPaused()
             if (!hasNetwork()) throw CalendarInputException("Connect to the internet to check for updates.")
 
             val previous = dao.feedState(id)
             val check = try {
-                if (id == DEFAULT_CALENDAR_ID) {
-                    downloadMindfulness(validators = previous?.validators)
-                } else {
-                    val endpoint = validateCalendarUrl(url ?: throw CalendarInputException("This calendar has no update URL."))
-                    downloadCalendar(endpoint, validators = previous?.validators,
-                        privatePeer = savedOriginAddress(endpoint, calendar.privateOriginAddress))
-                }
+                val endpoint = validateCalendarUrl(url)
+                downloadCalendar(endpoint, client = client, validators = previous?.validators,
+                    privatePeer = savedOriginAddress(endpoint, calendar.privateOriginAddress))
             } catch (invalid: CalendarInputException) {
-                if (url != null && hasNetwork()) {
+                if (hasNetwork()) {
                     val next = nextRefreshFailure(id, calendarResourceKey(url), failure, System.currentTimeMillis())
                     dao.saveRefreshFailure(next)
                     if (next.isPaused) throw updatesPaused()
@@ -148,7 +142,7 @@ class CalendarRepository internal constructor(
 
             store.withTransaction {
                 val contentChanged = check.calendar?.let { applyFeed(id, it, previous) } ?: false
-                if (url != null && calendar.privateOriginAddress != check.connectedPrivatePeer) {
+                if (calendar.privateOriginAddress != check.connectedPrivatePeer) {
                     dao.updateCalendar(calendar.copy(privateOriginAddress = check.connectedPrivatePeer))
                 }
                 if (failure != null) dao.clearRefreshFailure(id)
@@ -197,22 +191,13 @@ class CalendarRepository internal constructor(
     private fun Excerpt.forDisplay() = copy(body = body.safeDisplayText(), citation = citation?.safeDisplayText())
 
     internal suspend fun refreshRemoteCalendars() {
-        val remoteIds = dao.remoteIds()
-        val bundled = dao.calendar(DEFAULT_CALENDAR_ID)
-        val ids = if (bundled != null) remoteIds + bundled.id else remoteIds
-        for (id in ids) {
+        for (id in dao.remoteIds()) {
             try {
                 refreshCalendar(id)
             } catch (_: CalendarInputException) {
                 // Leave the last valid data in place and continue with the other feeds.
             }
         }
-    }
-
-    private suspend fun editableCalendar(id: String): SavedCalendar {
-        val calendar = dao.calendar(id) ?: throw CalendarInputException("This calendar no longer exists.")
-        if (calendar.url == null) throw CalendarInputException("The bundled calendar cannot be edited.")
-        return calendar
     }
 
     private fun calendarName(value: String): String = value.trim().takeIf { it.isNotEmpty() }
@@ -222,9 +207,15 @@ class CalendarRepository internal constructor(
         id: String,
         downloaded: DownloadedCalendar,
         previous: CalendarFeedState?,
+        sameUrl: Boolean = true,
     ): Boolean {
+        val currentVersion = previous?.version
+        val nextVersion = downloaded.feed.version
+        if (sameUrl && currentVersion != null && (nextVersion == null || nextVersion < currentVersion)) return false
+
         val entries = downloaded.feed.entriesByDate()
         val changed = dao.calendarEntries(id) != entries
+        if (sameUrl && currentVersion != null && nextVersion == currentVersion && changed) return false
         if (changed) replaceExcerpts(id, entries)
         saveFeedState(id, downloaded, previous)
         return changed
@@ -232,8 +223,7 @@ class CalendarRepository internal constructor(
 
     private suspend fun saveFeedState(id: String, downloaded: DownloadedCalendar, previous: CalendarFeedState?) {
         val state = CalendarFeedState(id, downloaded.feed.version, downloaded.validators)
-        // Keep a marker for bundled downloads even when the server sends an unversioned array without validators.
-        if (id != DEFAULT_CALENDAR_ID && state.version == null && state.validators == null) {
+        if (state.version == null && state.validators == null) {
             if (previous != null) dao.deleteFeedState(id)
         } else if (state != previous) {
             dao.saveFeedState(state)

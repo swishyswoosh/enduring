@@ -9,16 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BundledCalendarTest {
-    @Test fun cachedDownloadRemainsUnlessAppShipsANewerVersionedFeed() {
-        assertEquals(true, shouldInstallBundledFeed(null, null))
-        assertEquals(false, shouldInstallBundledFeed(null, CalendarFeedState(DEFAULT_CALENDAR_ID, null, null)))
-        val cached = CalendarFeedState(DEFAULT_CALENDAR_ID, 4, null)
-        assertEquals(false, shouldInstallBundledFeed(null, cached))
-        assertEquals(false, shouldInstallBundledFeed(4, cached))
-        assertEquals(true, shouldInstallBundledFeed(5, cached))
-    }
-
-    @Test fun dailyPauseHasOneDistinctExcerptForEveryDateOfALeapYear() {
+    @Test fun mindfulnessHasOneDistinctExcerptForEveryDateOfALeapYear() {
         val entries = parseCalendarFeed(File("src/main/assets/default-calendar.json").readText()).entries
         val yearStart = LocalDate.of(2000, 1, 1)
         val dates = (0L until 366L).map { MonthDay.from(yearStart.plusDays(it)) }

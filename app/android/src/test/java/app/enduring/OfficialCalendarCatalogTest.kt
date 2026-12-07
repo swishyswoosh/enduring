@@ -33,12 +33,12 @@ class OfficialCalendarCatalogTest {
             calendars.map { it.name },
         )
         assertEquals(
-            "https://raw.githubusercontent.com/swishyswoosh/enduring/main/data/calendars/A%20New%20Calendar/A%20New%20Calendar.json",
+            "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/A%20New%20Calendar/A%20New%20Calendar.json",
             calendars.first().url,
         )
     }
 
-    @Test fun recognizesTheBundledCalendarAndExistingMainBranchImports() {
+    @Test fun recognizesSavedFeedUrlsWithoutHidingFeedsThatMovedToAnotherRepository() {
         val calendars = parseOfficialCalendarTree(
             """{"truncated":false,"tree":[
                 {"path":"data/calendars/Mindfulness/Mindfulness.json","type":"blob","mode":"100644"},
@@ -47,10 +47,22 @@ class OfficialCalendarCatalogTest {
         )
         val mindfulness = calendars.first()
         val phoneHate = calendars.last()
-        assertTrue(mindfulness.isSaved(listOf(SavedCalendar(DEFAULT_CALENDAR_ID, "Mindfulness", null))))
+        assertEquals(
+            "https://raw.githubusercontent.com/swishyswoosh/enduring/main/data/calendars/Mindfulness/Mindfulness.json",
+            mindfulness.url,
+        )
+        assertTrue(mindfulness.isSaved(listOf(SavedCalendar(DEFAULT_CALENDAR_ID, "My calendar", mindfulness.url))))
+        assertFalse(mindfulness.isSaved(listOf(SavedCalendar(DEFAULT_CALENDAR_ID, "Mindfulness", "https://example.org/other.json"))))
         assertFalse(mindfulness.isSaved(listOf(SavedCalendar("custom", "Mindfulness", "https://example.org/other.json"))))
         val alias = phoneHate.url.replace("/main/", "/refs/heads/main/")
-        assertTrue(phoneHate.isSaved(listOf(SavedCalendar("custom", "Renamed", alias))))
+        val oldUrl = phoneHate.url.replace("/enduring-calendars/", "/enduring/")
+        val oldAlias = oldUrl.replace("/main/", "/refs/heads/main/")
+        for (url in listOf(phoneHate.url, alias)) {
+            assertTrue(phoneHate.isSaved(listOf(SavedCalendar("custom", "Renamed", url))))
+        }
+        for (url in listOf(oldUrl, oldAlias)) {
+            assertFalse(phoneHate.isSaved(listOf(SavedCalendar("custom", "Renamed", url))))
+        }
         assertFalse(phoneHate.isSaved(listOf(SavedCalendar("custom", "PhoneHate", "https://example.org/other.json"))))
     }
 
@@ -62,29 +74,42 @@ class OfficialCalendarCatalogTest {
 
     @Test fun loadsTheCatalogOnlyAfterVerifyingTheRepositoryIdentity() = runBlocking {
         val requests = mutableListOf<String>()
-        val client = githubClient(ownerId = 5091566, repositoryName = "swishyswoosh/enduring", requests = requests)
+        val client = githubClient(
+            ownerId = 5091566, repositoryName = "swishyswoosh/enduring-calendars",
+            requests = requests,
+        )
 
         assertEquals(listOf("Daily Wisdom"), downloadOfficialCalendars(client).map { it.name })
-        assertEquals(listOf("/repositories/1478838228", "/repositories/1478838228/git/trees/main"), requests)
+        assertEquals(listOf("/repositories/1486333407", "/repositories/1486333407/git/trees/main"), requests)
     }
 
     @Test fun aDifferentOwnerOrRepositoryNameCannotSupplyOfficialCalendars() {
-        for ((owner, name) in listOf(1L to "swishyswoosh/enduring", 5091566L to "different/enduring")) {
+        val untrusted = listOf(
+            Triple(1486333407L, 1L, "swishyswoosh/enduring-calendars"),
+            Triple(1486333407L, 5091566L, "swishyswoosh/enduring"),
+            Triple(1478838228L, 5091566L, "swishyswoosh/enduring-calendars"),
+        )
+        for ((id, owner, name) in untrusted) {
             val requests = mutableListOf<String>()
-            val client = githubClient(ownerId = owner, repositoryName = name, requests = requests)
+            val client = githubClient(owner, name, requests, repositoryId = id)
             assertThrows(CalendarInputException::class.java) { runBlocking { downloadOfficialCalendars(client) } }
-            assertEquals(listOf("/repositories/1478838228"), requests)
+            assertEquals(listOf("/repositories/1486333407"), requests)
         }
     }
 
-    private fun githubClient(ownerId: Long, repositoryName: String, requests: MutableList<String>): OkHttpClient =
+    private fun githubClient(
+        ownerId: Long,
+        repositoryName: String,
+        requests: MutableList<String>,
+        repositoryId: Long = 1486333407L,
+    ): OkHttpClient =
         OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             assertEquals("api.github.com", request.url.host)
             requests += request.url.encodedPath
             val body = when {
-                request.url.encodedPath.endsWith("/1478838228") ->
-                    """{"id":1478838228,"full_name":"$repositoryName","owner":{"id":$ownerId}}"""
+                request.url.encodedPath == "/repositories/1486333407" ->
+                    """{"id":$repositoryId,"full_name":"$repositoryName","owner":{"id":$ownerId}}"""
                 else -> {
                     assertEquals("1", request.url.queryParameter("recursive"))
                     """{"truncated":false,"tree":[{"path":"data/calendars/DailyWisdom/DailyWisdom.json","type":"blob","mode":"100644"}]}"""

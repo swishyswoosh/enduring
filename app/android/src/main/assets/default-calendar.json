@@ -1,4 +1,7 @@
-[
+{
+  "version": 1,
+  "description": "Daily prompts to notice and reflect on ordinary moments.",
+  "entries": [
   {
     "month": 1,
     "day": 1,
@@ -1830,3 +1833,4 @@
     "excerpt": "Before the day ends, remember one moment from the year in enough detail to say where you were and what you noticed."
   }
 ]
+}

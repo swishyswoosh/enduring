@@ -174,18 +174,24 @@ private fun JsonParser.fieldText(name: String, row: Int, limit: Int): String {
 }
 
 private const val PUBLISHED_CALENDARS = "data/calendars/"
-private const val RAW_ENDURING_REPOSITORY = "https://raw.githubusercontent.com/$ENDURING_REPOSITORY_NAME/"
-private const val RAW_MAIN = "${RAW_ENDURING_REPOSITORY}main/"
-private const val RAW_MAIN_REF = "${RAW_ENDURING_REPOSITORY}refs/heads/main/"
+private const val RAW_ENDURING_REPOSITORY = "https://raw.githubusercontent.com/swishyswoosh/enduring/"
+private const val RAW_CATALOG_REPOSITORY = "https://raw.githubusercontent.com/$ENDURING_CATALOG_REPOSITORY_NAME/"
+private const val RAW_ENDURING_MAIN = "${RAW_ENDURING_REPOSITORY}main/"
+private const val RAW_CATALOG_MAIN = "${RAW_CATALOG_REPOSITORY}main/"
+private const val MINDFULNESS_CALENDAR_PATH = "${PUBLISHED_CALENDARS}Mindfulness/Mindfulness.json"
+internal const val MINDFULNESS_CALENDAR_URL = "$RAW_ENDURING_MAIN$MINDFULNESS_CALENDAR_PATH"
 private val calendarNameBoundary = Regex("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 internal data class OfficialCalendar(val name: String, val url: String) {
     fun isSaved(calendars: List<SavedCalendar>): Boolean {
-        val branchAlias = RAW_MAIN_REF + url.removePrefix(RAW_MAIN)
-        return calendars.any { saved ->
-            saved.url == url || saved.url == branchAlias ||
-                (saved.id == DEFAULT_CALENDAR_ID && url == RAW_MAIN + ENDURING_MINDFULNESS_PATH)
+        val alias = when {
+            url.startsWith(RAW_CATALOG_MAIN) ->
+                "${RAW_CATALOG_REPOSITORY}refs/heads/main/" + url.removePrefix(RAW_CATALOG_MAIN)
+            url.startsWith(RAW_ENDURING_MAIN) ->
+                "${RAW_ENDURING_REPOSITORY}refs/heads/main/" + url.removePrefix(RAW_ENDURING_MAIN)
+            else -> url
         }
+        return calendars.any { it.url == url || it.url == alias }
     }
 }
 
@@ -234,7 +240,8 @@ private fun officialCalendar(path: String): OfficialCalendar? {
                 part.any(Char::isISOControl) || part.safeDisplayText() != part
         }) return null
 
-    val urlBuilder = RAW_MAIN.toHttpUrl().newBuilder()
+    if (path == MINDFULNESS_CALENDAR_PATH) return OfficialCalendar("Mindfulness", MINDFULNESS_CALENDAR_URL)
+    val urlBuilder = RAW_CATALOG_MAIN.toHttpUrl().newBuilder()
     parts.forEach(urlBuilder::addPathSegment)
     val url = urlBuilder.build().toString()
     if (url.length > MAX_URL_LENGTH) return null
@@ -253,19 +260,17 @@ internal fun matchesRepository(
     text: String,
     repositoryId: Long,
     ownerId: Long,
-    fullName: String? = null,
+    fullName: String,
 ): Boolean = readJson(text) { parser ->
     var repositoryMatches = false
     var ownerMatches = false
-    var nameMatches = fullName == null
+    var nameMatches = false
     parser.fields { name ->
         when (name) {
             "id" -> repositoryMatches = parser.idMatches(repositoryId)
-            "full_name" -> if (fullName != null) {
+            "full_name" -> {
                 nameMatches = parser.currentToken() == JsonToken.VALUE_STRING && parser.text == fullName
                 if (!nameMatches) parser.skipBoundedValue()
-            } else {
-                parser.skipBoundedValue()
             }
             "owner" -> parser.fields { field ->
                 if (field == "id") ownerMatches = parser.idMatches(ownerId)
