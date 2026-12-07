@@ -166,7 +166,7 @@ private fun ReaderPassage(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val imageUrl = excerpt.imageUrl
+    val imageUrl = excerpt.imageUrl?.takeIf { it.isNotBlank() }
     val picture by key(context, lifecycle, imageUrl) {
         produceState<ReaderPicture?>(null) {
             if (imageUrl != null) {
@@ -210,14 +210,16 @@ private fun ReaderPassage(
         return
     }
 
+    // Reserve the backdrop layout before the bitmap arrives so the excerpt stays in place.
+    val hasBackdrop = imageUrl != null
     val sage = theme == EnduringPalette.Sage
-    val cardPadding = if (sage || image != null) 16.dp else 0.dp
-    val maskInset = if (image != null) 8.dp else 0.dp
+    val cardPadding = if (sage || hasBackdrop) 16.dp else 0.dp
+    val maskInset = if (hasBackdrop) 8.dp else 0.dp
     val backdropColors = if (image != null) excerptBackdropColors(theme) else null
     val verticalPadding = 12.dp
     val controlsHeight = 48.dp
     val palette = MaterialTheme.colorScheme
-    val limitToHalf = image != null && selectedSize == null
+    val limitToHalf = hasBackdrop && selectedSize == null
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val width = with(density) {
@@ -262,10 +264,12 @@ private fun ReaderPassage(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            if (image != null && backdropColors != null) {
+            if (hasBackdrop) {
                 Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = verticalPadding).clip(shape)) {
-                    Image(image, contentDescription = null, modifier = Modifier.matchParentSize(),
-                        contentScale = ContentScale.Crop)
+                    if (image != null) {
+                        Image(image, contentDescription = null, modifier = Modifier.matchParentSize(),
+                            contentScale = ContentScale.Crop)
+                    }
                     BackdropText(
                         passage = {
                             val passageViewport = if (limitToHalf) {
@@ -284,7 +288,7 @@ private fun ReaderPassage(
                                     modifier = Modifier.padding(end = 8.dp, bottom = 8.dp)
                                         .verticalScroll(rememberScrollState())
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    backdropText = backdropColors.text,
+                                    backdropText = backdropColors?.text,
                                 )
                             }
                         },
