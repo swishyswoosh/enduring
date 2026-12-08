@@ -38,8 +38,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -449,7 +455,22 @@ private fun AboutSection() {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text("About", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        Text("Enduring · Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+        val privacyLink = LinkAnnotation.Url(
+            "https://github.com/swishyswoosh/enduring#privacy",
+            TextLinkStyles(
+                style = SpanStyle(
+                    color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline,
+                ),
+            ),
+        )
+        Text(
+            buildAnnotatedString {
+                append("Enduring · Version ${BuildConfig.VERSION_NAME} · ")
+                withLink(privacyLink) { append("Privacy") }
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
