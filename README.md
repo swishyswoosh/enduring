@@ -9,7 +9,7 @@ Enduring is an Android app for daily excerpts and pictures. Browse by date, sear
 
 ## Add a calendar
 
-1. Open **Settings**, choose **Add calendar**, and pick a calendar from the list.
+1. Open **Settings**, choose **Add calendar**, and add the url to the calendar you wish to add.  Some examples are available [here](https://github.com/swishyswoosh/enduring-calendars/).
 2. For a custom calendar, choose **Add by URL** and enter a short name and a direct HTTP(S) link to a JSON calendar.
 3. Select the calendar you want to use.
 
