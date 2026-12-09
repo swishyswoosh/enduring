@@ -15,7 +15,7 @@ Enduring is an Android app for daily excerpts and pictures. Browse by date, sear
 
 Enduring checks calendars you add for updates daily.
 
-For custom perpetual calendars, see the format speccification: [JSON calendar format](docs/calendar-format.md)
+For custom perpetual calendars, see the format specification: [JSON calendar format](docs/calendar-format.md)
 
 ## Privacy
 
