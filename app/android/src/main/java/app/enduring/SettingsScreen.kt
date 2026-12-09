@@ -484,19 +484,18 @@ private fun AboutSection() {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text("About", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        val privacyLink = LinkAnnotation.Url(
-            "https://github.com/swishyswoosh/enduring#privacy",
-            TextLinkStyles(
-                style = SpanStyle(
-                    color = MaterialTheme.colorScheme.primary,
-                    textDecoration = TextDecoration.Underline,
-                ),
+        val repositoryUrl = "https://github.com/swishyswoosh/enduring"
+        val linkStyles = TextLinkStyles(
+            style = SpanStyle(
+                color = MaterialTheme.colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
             ),
         )
         Text(
             buildAnnotatedString {
-                append("Enduring · Version ${BuildConfig.VERSION_NAME} · ")
-                withLink(privacyLink) { append("Privacy") }
+                withLink(LinkAnnotation.Url(repositoryUrl, linkStyles)) { append("Enduring") }
+                append(" · Version ${BuildConfig.VERSION_NAME} · ")
+                withLink(LinkAnnotation.Url("$repositoryUrl#privacy", linkStyles)) { append("Privacy") }
             },
             style = MaterialTheme.typography.bodyMedium,
         )
