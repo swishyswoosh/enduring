@@ -1,5 +1,0 @@
-Browse daily excerpts and pictures by date, search saved excerpts, or put today’s entry on your home screen with a widget.
-
-Enduring includes Mindfulness, a calendar with a prompt for every date. Add your own calendar from a JSON link in Settings. A calendar can contain excerpts, pictures, or both.
-
-Saved excerpts are available offline. Pictures load from their source when a connection is available. Enduring checks calendars for updates in the background.
