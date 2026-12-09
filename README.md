@@ -9,17 +9,13 @@ Enduring is an Android app for daily excerpts and pictures. Browse by date, sear
 
 ## Add a calendar
 
-Open **Settings**, choose **Add calendar**, and pick a calendar from the list.
-
-For a custom calendar, choose **Add by URL** and enter a short name and a direct HTTP(S) link to a JSON calendar.
-
-Select the calendar you want to use.
+1. Open **Settings**, choose **Add calendar**, and pick a calendar from the list.
+2. For a custom calendar, choose **Add by URL** and enter a short name and a direct HTTP(S) link to a JSON calendar.
+3. Select the calendar you want to use.
 
 Enduring checks calendars you add for updates daily.
 
-[JSON calendar format](docs/calendar-format.md)
-
-Requires Android 8 or later. [GPL-3.0-or-later](LICENSE)
+For custom perpetual calendars, see the format speccification: [JSON calendar format](docs/calendar-format.md)
 
 ## Privacy
 
@@ -28,3 +24,7 @@ Enduring works without *any* account, ads, tracking, or analytics. Your saved ca
 Enduring connects to calendar and picture hosts to load and refresh content. Those services can see the requests sent to them. Any HTTP requests specified by a calendar entry are unencrypted.
 
 The QR scanner processes camera images on your device. Read Aloud sends excerpt text to your Android text-to-speech engine. Depending on your phone settings, your selected engine may process the text online.
+
+## License
+
+[GPL-3.0-or-later](LICENSE)
