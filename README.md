@@ -1,10 +1,9 @@
 # Enduring
 
-Enduring is an Android app for daily excerpts and pictures.
-Browse by date, search excerpts, or add a home-screen widget for today’s
-entry.
+Enduring is an Android app for daily excerpts and pictures. Browse by date, search excerpts, or add a home-screen widget for today’s entry.
 
 <img src="docs/screenshots/mindfulness-calendar.png" alt="Enduring showing a Mindfulness prompt" width="360">
+<img src="docs/screenshots/settings.png" alt="Enduring Settings showing calendars, themes, and About" width="360">
 
 ## Add a calendar
 
@@ -22,13 +21,8 @@ Requires Android 8 or later. [GPL-3.0-or-later](LICENSE)
 
 ## Privacy
 
-Enduring works without an account, ads, or analytics. Your saved calendars
-and settings are stored on your device, and searches run locally.
+Enduring works without *any* account, ads, tracking, or analytics. Your saved calendars and settings are stored on your device, and searches run offline.
 
-Enduring connects to GitHub for its calendar catalog and to calendar and
-picture hosts to load and refresh content. Those services can see your IP
-address and the requests sent to them. HTTP requests are unencrypted.
+Enduring connects to calendar and picture hosts to load and refresh content. Those services can see the requests sent to them. Any HTTP requests specified by a calendar entry are unencrypted.
 
-The QR scanner processes camera images on your device. Read Aloud sends
-excerpt text to your Android text-to-speech engine. Depending on
-your voice, that engine may process the text online.
+The QR scanner processes camera images on your device. Read Aloud sends excerpt text to your Android text-to-speech engine. Depending on your phone settings, your selected engine may process the text online.
