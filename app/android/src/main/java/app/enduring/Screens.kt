@@ -5,8 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -31,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -73,7 +74,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DateTextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -86,6 +86,10 @@ fun LocalDate.formatDate(skeleton: String, locale: Locale): String =
 @Composable
 private fun LocalDate.shortDate(): String = formatDate("MMMMd", LocalLocale.current.platformLocale)
 
+private val firstExcerptDate = LocalDate.of(1, 1, 1)
+private val lastExcerptDate = LocalDate.of(9999, 12, 31)
+private val excerptPageCount = (lastExcerptDate.toEpochDay() - firstExcerptDate.toEpochDay()).toInt() + 1
+
 @Composable
 fun ReaderScreen(
     repository: CalendarRepository,
@@ -96,65 +100,91 @@ fun ReaderScreen(
     setPassageTextSize: (PassageTextSize?) -> Unit,
     changeDate: (LocalDate) -> Unit,
 ) {
-    val result by key(calendar.id, date) {
-        produceState<Result<Excerpt?>?>(null, repository) {
-            observe({ repository.observeExcerpt(calendar.id, date.monthValue, date.dayOfMonth) }) { value = it }
+    val datePage = (date.toEpochDay() - firstExcerptDate.toEpochDay()).toInt()
+    val pager = rememberPagerState(initialPage = datePage) { excerptPageCount }
+    val onDateChange by rememberUpdatedState(changeDate)
+    LaunchedEffect(pager, datePage) {
+        if (pager.settledPage != datePage) pager.scrollToPage(datePage)
+        snapshotFlow { pager.settledPage }.collect { page ->
+            if (page != datePage) onDateChange(firstExcerptDate.plusDays(page.toLong()))
         }
     }
-    val context = LocalContext.current
-    val palette = MaterialTheme.colorScheme
-    val layoutDirection = LocalLayoutDirection.current
-    val onDateChange by rememberUpdatedState(changeDate)
-    Column(
-        Modifier.fillMaxSize()
-            .pointerInput(date, layoutDirection) {
-                var distance = 0f
-                val minimumSwipe = 56.dp.toPx()
-                detectHorizontalDragGestures(
-                    onDragStart = { distance = 0f },
-                    onDragEnd = {
-                        if (abs(distance) >= minimumSwipe) {
-                            val forward = if (layoutDirection == LayoutDirection.Ltr) distance < 0 else distance > 0
-                            onDateChange(if (forward) date.plusDays(1) else date.minusDays(1))
-                        }
-                    },
-                    onHorizontalDrag = { _, amount -> distance += amount },
-                )
-            }
-            .padding(horizontal = 22.dp),
-    ) {
+
+    Column(Modifier.fillMaxSize()) {
         val dateButtonSize = Modifier.size(width = 52.dp, height = 28.dp)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { changeDate(date.minusDays(1)) }, modifier = dateButtonSize) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = { changeDate(date.minusDays(1)) },
+                modifier = dateButtonSize,
+                enabled = date > firstExcerptDate,
+            ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", Modifier.size(18.dp))
             }
             Text(date.shortDate(), Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            IconButton(onClick = { changeDate(date.plusDays(1)) }, modifier = dateButtonSize) {
+            IconButton(
+                onClick = { changeDate(date.plusDays(1)) },
+                modifier = dateButtonSize,
+                enabled = date < lastExcerptDate,
+            ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day", Modifier.size(18.dp))
             }
         }
-        HorizontalDivider(color = palette.primary)
-        val entry = result?.getOrNull()
-        if (entry != null) {
-            key(calendar.id, date) {
-                ReaderPassage(
-                    entry, theme, passageTextSize, setPassageTextSize,
-                    readAloud = {
-                        context.startActivity(
-                            Intent(context, WidgetSpeechActivity::class.java)
-                                .putExtra(ExcerptWidget.CalendarExtra, calendar.id)
-                                .putExtra(ExcerptWidget.DateExtra, date.toString()),
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
+        HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = MaterialTheme.colorScheme.primary)
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            beyondViewportPageCount = 1,
+            reverseLayout = LocalLayoutDirection.current == LayoutDirection.Rtl,
+            flingBehavior = PagerDefaults.flingBehavior(state = pager, snapPositionalThreshold = 0.10f),
+        ) { page ->
+            Box(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+                ExcerptPage(
+                    repository, calendar, firstExcerptDate.plusDays(page.toLong()), theme,
+                    passageTextSize, setPassageTextSize, loadPicture = page == pager.settledPage,
                 )
             }
-        } else {
-            if (result == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else Text(if (result?.isFailure == true) "Couldn’t load the excerpt." else "No excerpt for this date.",
-                Modifier.padding(vertical = 20.dp))
         }
+    }
+}
+
+@Composable
+private fun ExcerptPage(
+    repository: CalendarRepository,
+    calendar: SavedCalendar,
+    date: LocalDate,
+    theme: EnduringPalette,
+    passageTextSize: PassageTextSize?,
+    setPassageTextSize: (PassageTextSize?) -> Unit,
+    loadPicture: Boolean,
+) {
+    val result by key(repository, calendar.id, date) {
+        produceState<Result<Excerpt?>?>(null) {
+            observe({ repository.observeExcerpt(calendar.id, date.monthValue, date.dayOfMonth) }) { value = it }
+        }
+    }
+    val entry = result?.getOrNull()
+    val context = LocalContext.current
+    when {
+        entry != null -> key(calendar.id, date) {
+            ReaderPassage(
+                entry, theme, passageTextSize, setPassageTextSize,
+                readAloud = {
+                    context.startActivity(
+                        Intent(context, WidgetSpeechActivity::class.java)
+                            .putExtra(ExcerptWidget.CalendarExtra, calendar.id)
+                            .putExtra(ExcerptWidget.DateExtra, date.toString()),
+                    )
+                },
+                loadPicture = loadPicture,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        result == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        else -> Text(
+            if (result?.isFailure == true) "Couldn’t load the excerpt." else "No excerpt for this date.",
+            Modifier.padding(vertical = 20.dp),
+        )
     }
 }
 
@@ -165,14 +195,15 @@ private fun ReaderPassage(
     selectedSize: PassageTextSize?,
     setSize: (PassageTextSize?) -> Unit,
     readAloud: () -> Unit,
+    loadPicture: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val imageUrl = excerpt.imageUrl?.takeIf { it.isNotBlank() }
     val picture by key(context, lifecycle, imageUrl) {
-        produceState<ReaderPicture?>(null) {
-            if (imageUrl != null) {
+        produceState<ReaderPicture?>(null, loadPicture) {
+            if (loadPicture && imageUrl != null) {
                 loadReaderImage(
                     internet = validatedInternet(context),
                     resumed = lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) },

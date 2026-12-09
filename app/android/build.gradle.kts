@@ -14,6 +14,7 @@ android {
         versionCode = 9
         versionName = "0.4.5"
     }
+    testOptions.unitTests.isIncludeAndroidResources = true
     buildFeatures {
         compose = true
         buildConfig = true
@@ -68,6 +69,8 @@ dependencies {
     implementation("com.fasterxml.jackson.core:jackson-core:2.23.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.google.zxing:core:3.5.4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.paging:paging-testing:3.5.3")
     testImplementation("org.robolectric:robolectric:4.18.1")
