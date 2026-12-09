@@ -1,6 +1,7 @@
 package app.enduring
 
 import android.content.Context
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -199,7 +200,7 @@ internal interface CalendarDao {
         WHERE excerpt_search MATCH :terms AND (:calendarId IS NULL OR excerpt.calendarId = :calendarId)
         ORDER BY month, day, calendar.url IS NOT NULL, calendar.name COLLATE NOCASE, calendar.id
     """)
-    fun observeSearch(terms: String, calendarId: String?): Flow<List<SearchHit>>
+    fun search(terms: String, calendarId: String?): PagingSource<Int, SearchHit>
 }
 
 @Database(

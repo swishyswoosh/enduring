@@ -58,14 +58,18 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.paging:paging-compose:3.5.3")
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
+    implementation("androidx.room:room-paging:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("androidx.glance:glance-appwidget:1.2.0")
+    implementation("androidx.work:work-runtime-ktx:2.7.1")
     implementation("com.fasterxml.jackson.core:jackson-core:2.23.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.google.zxing:core:3.5.4")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.paging:paging-testing:3.5.3")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
 

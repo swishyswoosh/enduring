@@ -9,6 +9,7 @@ import android.content.Context
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -17,39 +18,39 @@ import kotlinx.coroutines.launch
 
 class CalendarRefreshJob : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var running: Pair<JobParameters, Job>? = null
+    private val running = mutableMapOf<Int, Pair<JobParameters, Job>>()
 
     override fun onStartJob(params: JobParameters): Boolean {
-        running?.second?.cancel()
-        val job = scope.launch {
+        val id = params.jobId
+        running.remove(id)?.second?.cancel()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                CalendarRepository.open(this@CalendarRefreshJob).refreshRemoteCalendars()
+                val repository = CalendarRepository.open(this@CalendarRefreshJob)
+                if (id == INITIAL_REFRESH_JOB_ID) repository.refreshInitialCalendar()
+                else repository.refreshRemoteCalendars(skipInitial = INITIAL_REFRESH_JOB_ID in running)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 // The next scheduled run can retry without discarding cached entries.
             } finally {
-                if (running?.first === params) {
-                    running = null
+                if (running[id]?.first === params) {
+                    running.remove(id)
                     jobFinished(params, false)
                 }
             }
         }
-        running = params to job
+        running[id] = params to job
+        job.start()
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        if (running?.first?.jobId == params.jobId) {
-            val job = running?.second
-            running = null
-            job?.cancel()
-        }
+        running.remove(params.jobId)?.second?.cancel()
         return true
     }
 
     override fun onDestroy() {
-        running = null
+        running.clear()
         scope.cancel()
         super.onDestroy()
     }
@@ -57,14 +58,22 @@ class CalendarRefreshJob : JobService() {
     companion object {
         // Keep this away from the low IDs allocated incrementally by widget work.
         private const val DAILY_REFRESH_JOB_ID = 0x454e44
+        private const val INITIAL_REFRESH_JOB_ID = 0x454e45
 
-        fun schedule(context: Context) {
+        fun schedule(context: Context) = schedule(context, DAILY_REFRESH_JOB_ID, periodic = true)
+
+        internal fun scheduleInitial(context: Context) = schedule(context, INITIAL_REFRESH_JOB_ID, periodic = false)
+
+        internal fun initialPending(context: Context): Boolean =
+            context.getSystemService(JobScheduler::class.java)?.getPendingJob(INITIAL_REFRESH_JOB_ID) != null
+
+        private fun schedule(context: Context, id: Int, periodic: Boolean) {
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
-            if (scheduler.getPendingJob(DAILY_REFRESH_JOB_ID) != null) return
-            val job = JobInfo.Builder(DAILY_REFRESH_JOB_ID, ComponentName(context, CalendarRefreshJob::class.java))
+            if (scheduler.getPendingJob(id) != null) return
+            val job = JobInfo.Builder(id, ComponentName(context, CalendarRefreshJob::class.java))
                 .setPersisted(true)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(TimeUnit.DAYS.toMillis(1))
+                .apply { if (periodic) setPeriodic(TimeUnit.DAYS.toMillis(1)) }
                 .build()
             scheduler.schedule(job)
         }

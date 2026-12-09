@@ -13,6 +13,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 internal const val MAX_EXCERPT_CHARS = 32_768
 internal const val MAX_CITATION_CHARS = 4096
+internal const val MAX_CALENDAR_NAME_LENGTH = 120
 internal const val MAX_URL_LENGTH = 4096
 internal const val MAX_FEED_BYTES = 2 * 1024 * 1024
 

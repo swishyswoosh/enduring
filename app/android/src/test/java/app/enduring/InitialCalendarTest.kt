@@ -3,11 +3,18 @@ package app.enduring
 import android.content.Context
 import android.net.ConnectivityManager
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -29,6 +36,37 @@ class InitialCalendarTest {
     private val mindfulnessUrl =
         "https://raw.githubusercontent.com/swishyswoosh/enduring/main/data/calendars/Mindfulness/Mindfulness.json"
 
+    @Test fun firstLaunchSeedsTheBundledCalendarEvenWhenTheNetworkStalls() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        installBundledAsset(context)
+        connectNetwork(context)
+        val stalledRequest = StalledRequest()
+        val client = stalledRequest.client { it.testResponse(503, "Unavailable") }
+        withStore(context) { store ->
+            val repo = CalendarRepository(context, store, client)
+            val launch = async { repo.ensureDefault() }
+            try {
+                withTimeout(3_000) {
+                    // Check the bundled copy as soon as startup finishes or the request reaches the server.
+                    kotlinx.coroutines.selects.select<Unit> {
+                        launch.onAwait { }
+                        stalledRequest.started.onAwait { }
+                    }
+                }
+                assertNotNull(repo.forDate(DEFAULT_CALENDAR_ID, 2, 29))
+                launch.await()
+                val refresh = async { runCatching { repo.refreshInitialCalendar() } }
+                withTimeout(3_000) { stalledRequest.started.await() }
+                withTimeout(3_000) { repo.ensureDefault() }
+                assertNotNull(repo.forDate(DEFAULT_CALENDAR_ID, 2, 29))
+                stalledRequest.release()
+                assertTrue(refresh.await().exceptionOrNull() is CalendarInputException)
+            } finally {
+                stalledRequest.release()
+            }
+        }
+    }
+
     @Test fun firstLaunchDownloadsTheSelectedCalendarFromItsSavedUrl() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         installBundledAsset(context)
@@ -39,13 +77,18 @@ class InitialCalendarTest {
             requests += request.url.toString()
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .header("ETag", "\"current\"")
-                .body("""{"version":1,"entries":[{"month":1,"day":1,"excerpt":"From the public feed."}]}""".toResponseBody())
+                .body("""{"version":2,"entries":[{"month":1,"day":1,"excerpt":"From the public feed."}]}""".toResponseBody())
                 .build()
         }.build()
         withStore(context) { store ->
             val repo = CalendarRepository(context, store, client)
             repo.ensureDefault()
             val selectedId = EnduringPreferences(context).calendarId
+            assertTrue(requests.isEmpty())
+            assertNotNull(repo.forDate(selectedId, 2, 29))
+            assertTrue(CalendarRefreshJob.initialPending(context))
+
+            repo.refreshInitialCalendar()
             assertEquals(listOf(mindfulnessUrl), requests)
             assertEquals(SavedCalendar(selectedId, "Mindfulness", mindfulnessUrl, ""), repo.firstCalendar())
             assertEquals("From the public feed.", repo.forDate(selectedId, 1, 1)?.body)
@@ -87,7 +130,7 @@ class InitialCalendarTest {
         }
     }
 
-    @Test fun firstLaunchKeepsTheBundledCalendarWhenTheFeedFails() = runBlocking {
+    @Test fun scheduledFirstRefreshDoesNotDownloadAnEditedCalendarUrl() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         installBundledAsset(context)
         connectNetwork(context)
@@ -102,9 +145,48 @@ class InitialCalendarTest {
             val repo = CalendarRepository(context, store, client)
             repo.ensureDefault()
             val selectedId = EnduringPreferences(context).calendarId
-            assertEquals(1, requests)
-            assertEquals(mindfulnessUrl, repo.calendar(selectedId)?.url)
+            val editedUrl = "https://example.org/another.json"
+            val saved = checkNotNull(repo.calendar(selectedId))
+            store.calendars().updateCalendar(saved.copy(url = editedUrl))
+            repo.refreshInitialCalendar()
+            assertEquals(0, requests)
+            assertEquals(editedUrl, repo.calendar(selectedId)?.url)
             assertNotNull(repo.forDate(selectedId, 2, 29))
+        }
+    }
+
+    @Test fun canRenameMindfulnessWhileItsFirstRefreshIsStalled() = runBlocking {
+        withStalledInitialRefresh { repo, _, finish ->
+            val renamed = withTimeout(3_000) {
+                repo.updateCalendar(DEFAULT_CALENDAR_ID, "My Mindfulness", mindfulnessUrl)
+            }
+            assertEquals("My Mindfulness", renamed.name)
+            finish()
+            assertEquals("My Mindfulness", repo.calendar(DEFAULT_CALENDAR_ID)?.name)
+            assertEquals("From the initial refresh.", repo.forDate(DEFAULT_CALENDAR_ID, 1, 1)?.body)
+        }
+    }
+
+    @Test fun editingTheUrlDiscardsAnInFlightFirstRefresh() = runBlocking {
+        withStalledInitialRefresh { repo, store, finish ->
+            val replacement = withTimeout(3_000) {
+                repo.updateCalendar(DEFAULT_CALENDAR_ID, "Replacement", "https://example.org/calendar.json")
+            }
+            finish()
+            assertEquals(replacement, repo.calendar(DEFAULT_CALENDAR_ID))
+            assertEquals("From the replacement URL.", repo.forDate(DEFAULT_CALENDAR_ID, 1, 1)?.body)
+            assertEquals(2L, store.calendars().feedState(DEFAULT_CALENDAR_ID)?.version)
+        }
+    }
+
+    @Test fun removingMindfulnessDiscardsAnInFlightFirstRefresh() = runBlocking {
+        withStalledInitialRefresh { repo, store, finish ->
+            store.calendars().insertCalendar(SavedCalendar("other", "Another calendar", null))
+            assertTrue(repo.selectCalendar("other"))
+            withTimeout(3_000) { repo.deleteCalendar(DEFAULT_CALENDAR_ID) }
+            finish()
+            assertNull(repo.calendar(DEFAULT_CALENDAR_ID))
+            assertNull(repo.forDate(DEFAULT_CALENDAR_ID, 1, 1))
         }
     }
 
@@ -142,6 +224,62 @@ class InitialCalendarTest {
             ReflectionHelpers.ClassParameter.from(String::class.java, assetArchive.absolutePath),
         )
     }
+
+    private suspend fun withStalledInitialRefresh(
+        test: suspend (CalendarRepository, ExcerptStore, finishRefresh: suspend () -> Unit) -> Unit,
+    ) {
+        val context = RuntimeEnvironment.getApplication()
+        installBundledAsset(context)
+        connectNetwork(context)
+        val stalledRequest = StalledRequest()
+        val client = stalledRequest.client(shouldStall = { it.url.toString() == mindfulnessUrl }) { request ->
+            val initial = request.url.toString() == mindfulnessUrl
+            val version = if (initial) 3 else 2
+            val excerpt = if (initial) "From the initial refresh." else "From the replacement URL."
+            request.testResponse(
+                200, "OK", """{"version":$version,"entries":[{"month":1,"day":1,"excerpt":"$excerpt"}]}""",
+            )
+        }
+        withStore(context) { store ->
+            val repo = CalendarRepository(context, store, client)
+            repo.ensureDefault()
+            coroutineScope {
+                val refresh = async { repo.refreshInitialCalendar() }
+                try {
+                    withTimeout(3_000) { stalledRequest.started.await() }
+                    test(repo, store) {
+                        stalledRequest.release()
+                        withTimeout(3_000) { refresh.await() }
+                    }
+                } finally {
+                    stalledRequest.release()
+                }
+            }
+        }
+    }
+
+    private class StalledRequest {
+        val started = CompletableDeferred<Unit>()
+        private val releaseLatch = CountDownLatch(1)
+
+        fun client(
+            shouldStall: (Request) -> Boolean = { true },
+            respond: (Request) -> Response,
+        ): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            if (shouldStall(request)) {
+                started.complete(Unit)
+                check(releaseLatch.await(10, TimeUnit.SECONDS))
+            }
+            respond(request)
+        }.build()
+
+        fun release() = releaseLatch.countDown()
+    }
+
+    private fun Request.testResponse(code: Int, message: String, body: String = "") =
+        Response.Builder().request(this).protocol(Protocol.HTTP_1_1)
+            .code(code).message(message).body(body.toResponseBody()).build()
 
     @Suppress("DEPRECATION")
     private fun connectNetwork(context: Context) {

@@ -44,7 +44,10 @@ internal fun widgetImageLimit(displayWidthPx: Int, displayHeightPx: Int, sizeCou
     return sqrt(pixelsPerSize).toInt().coerceIn(1, CalendarImages.READER_MAX_DIMENSION)
 }
 
-internal class CalendarImageLoader(network: OkHttpClient) {
+internal class CalendarImageLoader(
+    network: OkHttpClient,
+    private val overallTimeoutMillis: Long = 12_000L,
+) {
     private val client = network.forPublicDestinations()
     private val permits = Semaphore(1)
     private val offline = CacheControl.Builder().onlyIfCached().maxStale(30, TimeUnit.DAYS).build()
@@ -56,10 +59,22 @@ internal class CalendarImageLoader(network: OkHttpClient) {
         } catch (_: CalendarInputException) {
             return null
         }
-        return permits.withPermit {
-            val image = withTimeoutOrNull(8000) { fetch(initial, null) }
-                ?: withTimeoutOrNull(1500) { fetch(initial, offline) } ?: return@withPermit null
-            withContext(Dispatchers.Default) { image.decode(maxDimension) }
+        var decoded: Bitmap? = null
+        try {
+            val result = withTimeoutOrNull(overallTimeoutMillis) {
+                permits.withPermit {
+                    val image = withTimeoutOrNull(8000) { fetch(initial, null) }
+                        ?: withTimeoutOrNull(1500) { fetch(initial, offline) } ?: return@withPermit null
+                    withContext(Dispatchers.Default) {
+                        image.decode(maxDimension).also { decoded = it }
+                    }
+                }
+            }
+            if (result != null) decoded = null
+            return result
+        } finally {
+            // Cancellation may prevent a decoded bitmap from reaching the caller.
+            decoded?.recycle()
         }
     }
 

@@ -1,6 +1,9 @@
 package app.enduring
 
 import android.content.Context
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.testing.asSnapshot
 import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
@@ -16,6 +19,25 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class CalendarStorageSecurityTest {
+    @Test fun aNameBeyondTheEditorLimitCannotBeSavedByRenaming() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val store = ExcerptStore.open(context)
+        try {
+            val repository = CalendarRepository(context, store)
+            val previous = SavedCalendar("bounded-name", "Original", "https://example.org/calendar.json", "")
+            store.calendars().insertCalendar(previous)
+
+            val failure = runCatching {
+                repository.updateCalendar(previous.id, "a".repeat(121), requireNotNull(previous.url))
+            }.exceptionOrNull()
+
+            assertTrue(failure is CalendarInputException)
+            assertEquals(previous, repository.calendar(previous.id))
+        } finally {
+            store.close()
+        }
+    }
+
     @Test fun invalidReplacementLeavesThePreviousCalendarAndSearchIndexUsable() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
         val repo = CalendarRepository.open(context)
@@ -42,7 +64,7 @@ class CalendarStorageSecurityTest {
             assertEquals("127.0.0.1", repo.calendar(saved.id)?.privateOriginAddress)
             assertEquals(excerpt, repo.forDate(saved.id, 2, 29)?.body)
             assertNull(repo.forDate(saved.id, 1, 1))
-            val hit = repo.observeSearch("garden", saved.id).first().single()
+            val hit = repo.observeSearch("garden", saved.id).asSnapshot().single()
             assertTrue(snippetParts(hit.excerpt).any { it.highlighted && it.text.equals("garden", true) })
         }
     }
@@ -68,7 +90,7 @@ class CalendarStorageSecurityTest {
 
                 assertEquals(2L, store.calendars().feedState(saved.id)?.version)
                 assertEquals("Corrected passage.", repo.forDate(saved.id, 3, 1)?.body)
-                assertEquals(1, repo.observeSearch("corrected", saved.id).first().size)
+                assertEquals(1, repo.observeSearch("corrected", saved.id).asSnapshot().size)
                 val withExcerpt = requireNotNull(repo.forDate(saved.id, 3, 2))
                 assertEquals("Keep this excerpt.", withExcerpt.body)
                 assertEquals("Keep this credit.", withExcerpt.citation)
@@ -163,7 +185,8 @@ class CalendarStorageSecurityTest {
             assertTrue(saved.body.length <= 32_768)
             assertTrue(saved.citation!!.length <= 4096)
             assertNull(saved.imageUrl)
-            assertTrue(dao.observeSearch("\"a*\"", "old").first().single().excerpt.length <= 4096)
+            val search = Pager(PagingConfig(pageSize = 40)) { dao.search("\"a*\"", "old") }
+            assertTrue(search.flow.asSnapshot().single().excerpt.length <= 4096)
         } finally {
             db.close()
         }
@@ -183,7 +206,7 @@ class CalendarStorageSecurityTest {
         assertEquals("garden� �wrong�", entry.body)
         assertEquals("credit�", entry.citation)
         assertEquals(entry, repo.forDate(saved.id, 1, 1))
-        val hit = repo.observeSearch("garden", saved.id).first().single()
+        val hit = repo.observeSearch("garden", saved.id).asSnapshot().single()
         assertEquals("garden� �wrong�", hit.excerpt)
     }
 
@@ -228,7 +251,8 @@ class CalendarStorageSecurityTest {
         try {
             assertEquals(old, upgraded.calendars().calendar(old.id))
             assertEquals("A searchable passage.", upgraded.calendars().forDate(old.id, 1, 3)?.body)
-            assertEquals(1, upgraded.calendars().observeSearch("passage", old.id).first().size)
+            val search = Pager(PagingConfig(pageSize = 40)) { upgraded.calendars().search("passage", old.id) }
+            assertEquals(1, search.flow.asSnapshot().size)
         } finally { upgraded.close() }
     }
 

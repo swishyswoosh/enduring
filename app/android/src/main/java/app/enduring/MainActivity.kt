@@ -24,7 +24,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import java.time.LocalDate
@@ -112,16 +114,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            while (isActive) {
-                today = LocalDate.now()
-                delay(5_000)
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    today = LocalDate.now()
+                    delay(5_000)
+                }
             }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        today = LocalDate.now()
     }
 
     override fun onNewIntent(intent: Intent) {

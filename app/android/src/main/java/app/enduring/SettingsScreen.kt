@@ -369,15 +369,25 @@ private fun EditCalendarDialog(
     dismiss: () -> Unit,
     save: (name: String, url: String) -> Unit,
 ) {
-    var name by rememberSaveable(calendar?.id) { mutableStateOf(calendar?.name.orEmpty()) }
-    var url by rememberSaveable(calendar?.id) { mutableStateOf(calendar?.url.orEmpty()) }
+    var editedName by rememberSaveable(calendar?.id) { mutableStateOf<String?>(null) }
+    var editedUrl by rememberSaveable(calendar?.id) { mutableStateOf<String?>(null) }
+    // Older calendars can have longer names. Let users shorten them without saving an oversized draft.
+    var shorteningName by remember(calendar?.id) { mutableStateOf<String?>(null) }
+    val name = editedName ?: shorteningName ?: calendar?.name.orEmpty()
+    val url = editedUrl ?: calendar?.url.orEmpty()
+    var nameTooLong by remember(calendar?.id) { mutableStateOf(false) }
+    var urlTooLong by remember(calendar?.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val scan = result.data?.getStringExtra(SCANNED_CALENDAR_URL)?.let(::parseCalendarQr)
             if (scan != null) {
-                url = scan.url
-                if (name.isBlank()) name = scan.suggestedName
+                editedUrl = scan.url
+                urlTooLong = false
+                if (name.isBlank() && scan.suggestedName.length <= MAX_CALENDAR_NAME_LENGTH) {
+                    editedName = scan.suggestedName
+                    nameTooLong = false
+                }
             }
         }
     }
@@ -391,19 +401,38 @@ private fun EditCalendarDialog(
             ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = {
+                        nameTooLong = it.length > MAX_CALENDAR_NAME_LENGTH
+                        if (!nameTooLong) {
+                            editedName = it
+                            shorteningName = null
+                        } else if (it.length < name.length) {
+                            shorteningName = it
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
                     singleLine = true,
                     label = { Text("Calendar name") },
+                    isError = nameTooLong,
+                    supportingText = if (nameTooLong) {
+                        { Text("Use $MAX_CALENDAR_NAME_LENGTH characters or fewer.") }
+                    } else null,
                 )
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { url = it },
+                    onValueChange = {
+                        urlTooLong = it.length > MAX_URL_LENGTH
+                        if (!urlTooLong) editedUrl = it
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
                     singleLine = true,
                     label = { Text("Calendar URL") },
+                    isError = urlTooLong,
+                    supportingText = if (urlTooLong) {
+                        { Text("Use $MAX_URL_LENGTH characters or fewer.") }
+                    } else null,
                     trailingIcon = if (calendar == null) {
                         {
                             IconButton(
@@ -428,7 +457,7 @@ private fun EditCalendarDialog(
         confirmButton = {
             TextButton(
                 onClick = { save(name, url) },
-                enabled = !busy && name.isNotBlank() && url.isNotBlank(),
+                enabled = !busy && !nameTooLong && !urlTooLong && name.isNotBlank() && url.isNotBlank(),
             ) { Text("Save calendar") }
         },
         dismissButton = {

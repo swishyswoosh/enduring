@@ -17,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -65,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -76,6 +78,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 fun LocalDate.formatDate(skeleton: String, locale: Locale): String =
     format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale))
@@ -469,14 +472,9 @@ fun SearchScreen(
     val focus = LocalFocusManager.current
     val terms = remember(text) { keywordQuery(text) }
     val names = remember(calendars) { calendars.associate { it.id to it.name } }
-    val result by key(terms, calendarId) {
-        produceState<Result<List<SearchHit>>?>(null, repository) {
-            if (terms.isNotEmpty()) {
-                delay(150)
-                observe({ repository.observeSearch(text, calendarId) }) { value = it }
-            }
-        }
-    }
+    val pages = remember(repository, terms, calendarId) {
+        repository.observeSearch(text, calendarId).onStart { delay(150) }
+    }.collectAsLazyPagingItems()
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         OutlinedTextField(
             value = text, onValueChange = { changeText(it.take(512)) },
@@ -494,25 +492,37 @@ fun SearchScreen(
         Spacer(Modifier.height(10.dp))
         CalendarButton(names[calendarId] ?: "All calendars") { showScope = true }
         Spacer(Modifier.height(10.dp))
-        val entries = result?.getOrNull()
         when {
             terms.isEmpty() -> Text("Enter a keyword.", Modifier.padding(top = 12.dp))
-            result == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            entries == null -> Text("Couldn’t search the excerpts.", Modifier.padding(top = 12.dp))
-            entries.isEmpty() -> Text("No excerpts found.", Modifier.padding(top = 12.dp))
-            else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(entries, key = { it.id }) { hit ->
-                    val label = names[hit.calendarId]
-                    val date = LocalDate.of(2024, hit.month, hit.day)
-                    HorizontalDivider()
-                    Column(Modifier.fillMaxWidth().clickable {
-                        focus.clearFocus()
-                        selectHit(hit)
-                    }.padding(vertical = 14.dp)) {
-                        Text(listOfNotNull(date.shortDate(), label).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(highlight(hit.excerpt, MaterialTheme.colorScheme.secondaryContainer,
-                            MaterialTheme.colorScheme.onSecondaryContainer),
-                            Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
+            pages.itemCount == 0 && pages.loadState.refresh is LoadState.Loading ->
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            pages.itemCount == 0 && pages.loadState.refresh is LoadState.Error ->
+                Text("Couldn’t search the excerpts.", Modifier.padding(top = 12.dp))
+            pages.itemCount == 0 -> Text("No excerpts found.", Modifier.padding(top = 12.dp))
+            else -> key(terms, calendarId) {
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    if (pages.loadState.prepend is LoadState.Error) {
+                        item { TextButton(onClick = pages::retry) { Text("Try again") } }
+                    }
+                    items(pages.itemCount, key = pages.itemKey { it.id }) { index ->
+                        val hit = pages[index] ?: return@items
+                        val label = names[hit.calendarId]
+                        val date = LocalDate.of(2024, hit.month, hit.day)
+                        HorizontalDivider()
+                        Column(Modifier.fillMaxWidth().clickable {
+                            focus.clearFocus()
+                            selectHit(hit)
+                        }.padding(vertical = 14.dp)) {
+                            Text(listOfNotNull(date.shortDate(), label).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(highlight(hit.excerpt, MaterialTheme.colorScheme.secondaryContainer,
+                                MaterialTheme.colorScheme.onSecondaryContainer),
+                                Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    when (pages.loadState.append) {
+                        is LoadState.Loading -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                        is LoadState.Error -> item { TextButton(onClick = pages::retry) { Text("Try again") } }
+                        is LoadState.NotLoading -> Unit
                     }
                 }
             }

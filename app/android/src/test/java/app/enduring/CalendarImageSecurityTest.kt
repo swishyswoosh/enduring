@@ -7,9 +7,15 @@ import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -83,6 +89,29 @@ class CalendarImageSecurityTest {
 
     private fun picture(bytes: ByteArray, type: String) = Response.Builder().code(200)
         .body(bytes.toResponseBody(type.toMediaType()))
+
+    @Test fun queuedImageUsesTheOriginalDeadline() = runBlocking {
+        val bytes = png(2, 3)
+        val firstStarted = CountDownLatch(1)
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            if (request.url.query == "first") firstStarted.countDown()
+            Thread.sleep(950)
+            picture(bytes, "image/png").request(request).protocol(Protocol.HTTP_1_1).message("Test response").build()
+        }.build()
+        val loader = CalendarImageLoader(client, overallTimeoutMillis = 1500L)
+        val first = async(start = CoroutineStart.UNDISPATCHED) {
+            loader.load("$publicUrl?first", 320)
+        }
+        assertTrue(withContext(Dispatchers.IO) { firstStarted.await(2, TimeUnit.SECONDS) })
+        val queued = async(start = CoroutineStart.UNDISPATCHED) {
+            loader.load("$publicUrl?queued", 320)
+        }
+        requireNotNull(first.await()).recycle()
+        val second = queued.await()
+        second?.recycle()
+        assertNull(second)
+    }
 
     @Test fun bothSurfacesRenderPublicPicturesAtTheirOwnSize() = runBlocking {
         val bytes = png(1600, 800)

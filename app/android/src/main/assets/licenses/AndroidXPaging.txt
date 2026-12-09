@@ -1,0 +1,7 @@
+AndroidX Paging and Room Paging
+The Android Open Source Project
+https://developer.android.com/jetpack/androidx/releases/paging
+https://developer.android.com/jetpack/androidx/releases/room
+
+Licensed under the Apache License, Version 2.0.
+The license text is included in QrScanner.txt in this directory.
