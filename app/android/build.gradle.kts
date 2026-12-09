@@ -11,8 +11,8 @@ android {
         applicationId = "app.enduring"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.4.5"
+        versionCode = 11
+        versionName = "0.4.7"
     }
     testOptions.unitTests.isIncludeAndroidResources = true
     buildFeatures {
