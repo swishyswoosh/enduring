@@ -3,8 +3,8 @@
 Enduring is an Android app for daily excerpts and pictures. Browse by date, search excerpts, or add a home-screen widget for today’s entry.
 
 <p>
-  <img src="docs/screenshots/mindfulness-calendar.png" alt="Enduring showing a Mindfulness prompt" width="360">
-  <img src="docs/screenshots/settings.png" alt="Enduring Settings showing calendars, themes, and About" width="360">
+  <img src="docs/screenshots/mindfulness-calendar.png" alt="Enduring showing a Mindfulness prompt" width="240">
+  <img src="docs/screenshots/settings.png" alt="Enduring Settings showing calendars, themes, and About" width="240">
 </p>
 
 ## Add a calendar
