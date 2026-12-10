@@ -2,16 +2,7 @@
 
 Enduring is an Android app for daily excerpts and pictures. Browse by date, search excerpts, or add a home-screen widget for today’s entry.
 
-<p>
-  <picture>
-    <source media="(min-width: 768px) and (pointer: fine)" srcset="https://raw.githubusercontent.com/swishyswoosh/enduring/main/docs/screenshots/mindfulness-calendar.png 3x">
-    <img src="docs/screenshots/mindfulness-calendar.png" alt="Enduring showing a Mindfulness prompt">
-  </picture>
-  <picture>
-    <source media="(min-width: 768px) and (pointer: fine)" srcset="https://raw.githubusercontent.com/swishyswoosh/enduring/main/docs/screenshots/settings.png 3x">
-    <img src="docs/screenshots/settings.png" alt="Enduring Settings showing calendars, themes, and About">
-  </picture>
-</p>
+<pre><picture><source media="(min-width: 768px) and (pointer: fine)" srcset="https://raw.githubusercontent.com/swishyswoosh/enduring/main/docs/screenshots/mindfulness-calendar.png 3x"><source media="(max-width: 767px), (pointer: coarse)" srcset="https://raw.githubusercontent.com/swishyswoosh/enduring/main/docs/screenshots/mindfulness-calendar.png 3.375x"><img src="docs/screenshots/mindfulness-calendar.png" alt="Enduring showing a Mindfulness prompt"></picture> <picture><source media="(min-width: 768px) and (pointer: fine)" srcset="https://raw.githubusercontent.com/swishyswoosh/enduring/main/docs/screenshots/settings.png 3x"><source media="(max-width: 767px), (pointer: coarse)" srcset="https://raw.githubusercontent.com/swishyswoosh/enduring/main/docs/screenshots/settings.png 3.375x"><img src="docs/screenshots/settings.png" alt="Enduring Settings showing calendars, themes, and About"></picture></pre>
 
 ## Add a calendar
 
