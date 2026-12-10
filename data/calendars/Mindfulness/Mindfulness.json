@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "description": "Daily prompts to notice and reflect on ordinary moments.",
   "entries": [
   {
@@ -17,13 +17,13 @@
   {
     "month": 1,
     "day": 3,
-    "excerpt": "Think of a brief conversation that stayed with you. What helped you feel close to the other person in the time you had?",
+    "excerpt": "Which brief conversation has stayed with you? What helped you feel close to the other person in the time you had?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-03.jpg"
   },
   {
     "month": 1,
     "day": 4,
-    "excerpt": "Think of something that passed slowly while it was happening and feels brief in memory. What do you think accounts for the difference?",
+    "excerpt": "What felt slow while it was happening but seems brief in memory? What do you think accounts for the difference?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-04.jpg"
   },
   {
@@ -41,7 +41,7 @@
   {
     "month": 1,
     "day": 7,
-    "excerpt": "Think of a time someone offered to finish what you were doing together so you could leave on time. How did it feel to let them take it from there?",
+    "excerpt": "Remember when someone offered to finish what you were doing together so you could leave on time. How did it feel to let them take it from there?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-07.jpg"
   },
   {
@@ -53,7 +53,7 @@
   {
     "month": 1,
     "day": 9,
-    "excerpt": "Think of a routine that takes less time now than it once did. Which part did you learn to do without thinking?",
+    "excerpt": "Pick a routine that takes less time now than it once did. Which part did you learn to do without thinking?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-09.jpg"
   },
   {
@@ -77,7 +77,7 @@
   {
     "month": 1,
     "day": 13,
-    "excerpt": "Think of a time someone kept you waiting. What did they do when they arrived that showed they valued your time? What could you do the next time someone has to wait for you?",
+    "excerpt": "Bring to mind an occasion when someone kept you waiting. What did they do when they arrived that showed they valued your time? What could you do the next time someone has to wait for you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-13.jpg"
   },
   {
@@ -107,7 +107,7 @@
   {
     "month": 1,
     "day": 18,
-    "excerpt": "Think of a task that sometimes feels urgent at the end of the day. Which part would still feel urgent the following morning?",
+    "excerpt": "Which task sometimes feels urgent at the end of the day? Which part would still feel urgent the following morning?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-18.jpg"
   },
   {
@@ -119,7 +119,7 @@
   {
     "month": 1,
     "day": 20,
-    "excerpt": "Think of something someone lent you at just the right time. What did having it available at the perfect time make possible?",
+    "excerpt": "What did someone lend you at just the right time? What did having it available at the perfect time make possible?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-20.jpg"
   },
   {
@@ -161,13 +161,13 @@
   {
     "month": 1,
     "day": 27,
-    "excerpt": "Think of a time you saw someone again after a long gap. What was the first small thing that made being together feel familiar?",
+    "excerpt": "Picture the moment you saw someone again after a long gap. What was the first small thing that made being together feel familiar?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-27.jpg"
   },
   {
     "month": 1,
     "day": 28,
-    "excerpt": "Think of two things that matter to you and need your time today. Which one could wait? How would it feel to give the other your full attention?",
+    "excerpt": "Name two things that matter to you and need your time today. Which one could wait? How would it feel to give the other your full attention?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/01-28.jpg"
   },
   {
@@ -209,7 +209,7 @@
   {
     "month": 2,
     "day": 4,
-    "excerpt": "Think of a time you worked beside someone at a table or counter. What did you learn about how they like to work from the way they used the space?",
+    "excerpt": "Return to a moment when you worked beside someone at a table or counter. What did you learn about how they like to work from the way they used the space?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-04.jpg"
   },
   {
@@ -221,7 +221,7 @@
   {
     "month": 2,
     "day": 6,
-    "excerpt": "Think of a feature that makes a place easier to move through, like a wide doorway or a smooth path. Who might rely on it in ways you had not considered?",
+    "excerpt": "Pick a feature that makes a place easier to move through, like a wide doorway or a smooth path. Who might rely on it in ways you had not considered?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-06.jpg"
   },
   {
@@ -233,7 +233,7 @@
   {
     "month": 2,
     "day": 8,
-    "excerpt": "Think of a time someone gave you a few minutes alone in a place you usually share. What was the first thing you did when the space was yours for a moment?",
+    "excerpt": "When did someone give you a few minutes alone in a place you usually share? What was the first thing you did when the space was yours for a moment?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-08.jpg"
   },
   {
@@ -263,7 +263,7 @@
   {
     "month": 2,
     "day": 13,
-    "excerpt": "Think of a time someone offered you a bite of something you would not have chosen for yourself. What surprised you when you tried it?",
+    "excerpt": "Remember being offered a bite of something you would not have chosen for yourself. What surprised you when you tried it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-13.jpg"
   },
   {
@@ -275,7 +275,7 @@
   {
     "month": 2,
     "day": 15,
-    "excerpt": "Think of a place that feels like yours in some way. What small detail would you notice first if it changed?",
+    "excerpt": "Is there a place that feels like yours in some way? What small detail would you notice first if it changed?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-15.jpg"
   },
   {
@@ -287,25 +287,25 @@
   {
     "month": 2,
     "day": 17,
-    "excerpt": "Think of something you do as soon as you get home, like setting down your keys or taking off your shoes. How does that small habit help you settle in?",
+    "excerpt": "Choose one thing you do as soon as you get home, like setting down your keys or taking off your shoes. How does that small habit help you settle in?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-17.jpg"
   },
   {
     "month": 2,
     "day": 18,
-    "excerpt": "Think of a cup or bowl you reach for again and again. What is one thing you enjoy about it that you might miss if you only looked at it?",
+    "excerpt": "Which cup or bowl do you reach for again and again? What is one thing you enjoy about it that you might miss if you only looked at it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-18.jpg"
   },
   {
     "month": 2,
     "day": 19,
-    "excerpt": "Think of a time you shared a meal with people you barely knew. How did eating together change the way you felt around them?",
+    "excerpt": "Go back to a meal you shared with people you barely knew. How did eating together change the way you felt around them?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-19.jpg"
   },
   {
     "month": 2,
     "day": 20,
-    "excerpt": "Think of a shared place you enjoy even though it offers little room to be alone. What makes the closeness easy there?",
+    "excerpt": "Name a shared place you enjoy even though it offers little room to be alone. What makes the closeness easy there?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-20.jpg"
   },
   {
@@ -317,7 +317,7 @@
   {
     "month": 2,
     "day": 22,
-    "excerpt": "Think of a time you and someone else did different things in the same room. What made it feel like you were keeping each other company?",
+    "excerpt": "Remember sharing a room with someone while each of you did something different. What made it feel like you were keeping each other company?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-22.jpg"
   },
   {
@@ -329,13 +329,13 @@
   {
     "month": 2,
     "day": 24,
-    "excerpt": "Think of a table you use for different things throughout the day. What small change tells you that one part of the day is over and another has begun?",
+    "excerpt": "Picture a table you use for different things throughout the day. What small change tells you that one part of the day is over and another has begun?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-24.jpg"
   },
   {
     "month": 2,
     "day": 25,
-    "excerpt": "Think of a place where you keep something out of sight on purpose. What changes about your day when you do not see it?",
+    "excerpt": "Where do you deliberately keep something out of sight? What changes about your day when you do not see it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-25.jpg"
   },
   {
@@ -347,7 +347,7 @@
   {
     "month": 2,
     "day": 27,
-    "excerpt": "Think of a place where you can set down what you are carrying and forget about it for a while. What about that place makes it easy to do?",
+    "excerpt": "Picture somewhere you can set down what you are carrying and forget about it for a while. What about that place makes it easy to do?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-27.jpg"
   },
   {
@@ -359,13 +359,13 @@
   {
     "month": 2,
     "day": 29,
-    "excerpt": "Think of a place that has looked much larger or smaller than you remembered. What scale or distance had your memory changed?",
+    "excerpt": "Call to mind a place that looked much larger or smaller than you remembered. What scale or distance had your memory changed?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/02-29.jpg"
   },
   {
     "month": 3,
     "day": 1,
-    "excerpt": "Think of a time you stepped away from a noisy gathering for a few minutes. What did you notice once you had a quieter place to be?",
+    "excerpt": "Go back to a noisy gathering you stepped away from for a few minutes. What did you notice once you had a quieter place to be?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/03-01.jpg"
   },
   {
@@ -395,7 +395,7 @@
   {
     "month": 3,
     "day": 6,
-    "excerpt": "Think of a scent you associate with someone you know. When you smell it, what ordinary moment with them comes back to you?",
+    "excerpt": "Which scent do you associate with someone you know? When you smell it, what ordinary moment with them comes back to you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/03-06.jpg"
   },
   {
@@ -413,7 +413,7 @@
   {
     "month": 3,
     "day": 9,
-    "excerpt": "Think of a place that feels different with the window open. What does opening it let you know about the world outside?",
+    "excerpt": "Picture a place that feels different with the window open. What does opening it let you know about the world outside?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/03-09.jpg"
   },
   {
@@ -437,7 +437,7 @@
   {
     "month": 3,
     "day": 13,
-    "excerpt": "Think of a scent you barely notice in a room where you spend a lot of time. What might someone notice about it when they first walk in?",
+    "excerpt": "Pick a room where you spend a lot of time and name a scent you barely notice there. What might someone notice about it when they first walk in?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/03-13.jpg"
   },
   {
@@ -449,13 +449,13 @@
   {
     "month": 3,
     "day": 15,
-    "excerpt": "Think of a place where you could hear people from farther away than you expected. What did that change about where you chose to speak?",
+    "excerpt": "Remember being somewhere you could hear people from farther away than you expected. What did that change about where you chose to speak?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/03-15.jpg"
   },
   {
     "month": 3,
     "day": 16,
-    "excerpt": "Think of a meal you enjoyed outdoors. How did being outside change the way you experienced the food?",
+    "excerpt": "Bring to mind a meal you enjoyed outdoors. How did being outside change the way you experienced the food?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/03-16.jpg"
   },
   {
@@ -503,7 +503,7 @@
   {
     "month": 3,
     "day": 24,
-    "excerpt": "Think of an outdoor place where you have waited out a gust. What had you expected to shelter you, and what actually helped?",
+    "excerpt": "Go back to an outdoor place where you once waited out a gust. What had you expected to shelter you, and what actually helped?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/03-24.jpg"
   },
   {
@@ -515,7 +515,7 @@
   {
     "month": 3,
     "day": 26,
-    "excerpt": "Think of a question you have answered at different points in your life. What do your different answers tell you about what matters to you now?",
+    "excerpt": "Which question have you answered at different points in your life? What do your different answers tell you about what matters to you now?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/03-26.jpg"
   },
   {
@@ -563,7 +563,7 @@
   {
     "month": 4,
     "day": 3,
-    "excerpt": "Think of a moment today when someone else made clean water available to you. What work took place before it reached you?",
+    "excerpt": "Look back on a moment today when someone else made clean water available to you. What work took place before it reached you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/04-03.jpg"
   },
   {
@@ -593,7 +593,7 @@
   {
     "month": 4,
     "day": 8,
-    "excerpt": "Think of something you have left to soak. How did you know that waiting had done as much as it could?",
+    "excerpt": "What have you left to soak? How did you know that waiting had done as much as it could?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/04-08.jpg"
   },
   {
@@ -629,7 +629,7 @@
   {
     "month": 4,
     "day": 14,
-    "excerpt": "Think of a time when a stranger helped you unasked. How did it feel to have someone without obligations to you notice and help you?  When was the last time you did that for someone else?",
+    "excerpt": "When has a stranger helped you without being asked? How did it feel to have someone without obligations to you notice and help you?  When was the last time you did that for someone else?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/04-14.jpg"
   },
   {
@@ -641,7 +641,7 @@
   {
     "month": 4,
     "day": 16,
-    "excerpt": "Think of something you would instinctively shelter if it started to rain. What does that first impulse tell you about why it matters to you?",
+    "excerpt": "What would you instinctively shelter if it started to rain? What does that first impulse tell you about why it matters to you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/04-16.jpg"
   },
   {
@@ -665,7 +665,7 @@
   {
     "month": 4,
     "day": 20,
-    "excerpt": "Think of a time you were glad to have something easy to eat, like a bowl of soup. What did you appreciate about it in that moment?",
+    "excerpt": "When were you glad to have something easy to eat, like a bowl of soup? What did you appreciate about it in that moment?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/04-20.jpg"
   },
   {
@@ -689,7 +689,7 @@
   {
     "month": 4,
     "day": 24,
-    "excerpt": "Think of a place where you naturally slow down. What about being there makes it feel possible to take your time?",
+    "excerpt": "Where do you naturally slow down? What about being there makes it feel possible to take your time?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/04-24.jpg"
   },
   {
@@ -719,19 +719,19 @@
   {
     "month": 4,
     "day": 29,
-    "excerpt": "Think of a stretch of water you remember clearly. Which detail comes back first, and why do you think it stayed with you?",
+    "excerpt": "Picture a stretch of water you remember clearly. Which detail comes back first, and why do you think it stayed with you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/04-29.jpg"
   },
   {
     "month": 4,
     "day": 30,
-    "excerpt": "Think of one way water makes an ordinary part of your day more comfortable. When do you become aware of what it adds?",
+    "excerpt": "Name one way water makes an ordinary part of your day more comfortable. When do you become aware of what it adds?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/04-30.jpg"
   },
   {
     "month": 5,
     "day": 1,
-    "excerpt": "Think of an animal you have seen settle down to rest. What did it do to make itself comfortable? What helps you settle down in your own way?",
+    "excerpt": "Picture an animal you have seen settle down to rest. What did it do to make itself comfortable? What helps you settle down in your own way?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-01.jpg"
   },
   {
@@ -743,7 +743,7 @@
   {
     "month": 5,
     "day": 3,
-    "excerpt": "Think of something you once struggled to learn. If you were talking with a beginner, what would you tell them about a mistake you made and what helped you keep going?",
+    "excerpt": "What did you once struggle to learn? If you were talking with a beginner, what would you tell them about a mistake you made and what helped you keep going?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-03.jpg"
   },
   {
@@ -755,19 +755,19 @@
   {
     "month": 5,
     "day": 5,
-    "excerpt": "Think of a meal where people could choose what went on their own plates. What did having that choice change about the way you enjoyed eating together?",
+    "excerpt": "Go back to a meal where people could choose what went on their own plates. What did having that choice change about the way you enjoyed eating together?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-05.jpg"
   },
   {
     "month": 5,
     "day": 6,
-    "excerpt": "Think of a time you watched someone do something they enjoyed. What small detail helped you recognize their enjoyment before they said anything?",
+    "excerpt": "When have you watched someone do something they enjoyed? What small detail helped you recognize their enjoyment before they said anything?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-06.jpg"
   },
   {
     "month": 5,
     "day": 7,
-    "excerpt": "Think of a meal that helps you get through a demanding day. Which part makes it satisfying enough to come back to?",
+    "excerpt": "Which meal helps you get through a demanding day? Which part makes it satisfying enough to come back to?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-07.jpg"
   },
   {
@@ -779,7 +779,7 @@
   {
     "month": 5,
     "day": 9,
-    "excerpt": "Think of a busy day when someone made sure there was time to eat. What did it mean to have that time set aside for everyone?",
+    "excerpt": "Look back on a busy day when someone made sure there was time to eat. What did it mean to have that time set aside for everyone?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-09.jpg"
   },
   {
@@ -797,19 +797,19 @@
   {
     "month": 5,
     "day": 12,
-    "excerpt": "Think of a day when you had less energy than usual and someone took care of a small errand for you. What did it feel like to have one less thing to think about?",
+    "excerpt": "Recall a day when you had less energy than usual and someone took care of a small errand for you. What did it feel like to have one less thing to think about?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-12.jpg"
   },
   {
     "month": 5,
     "day": 13,
-    "excerpt": "Think of a small way you have learned to take care of yourself. What did you have to notice about your own needs before you found what worked for you?",
+    "excerpt": "Name one small way you have learned to take care of yourself. What did you have to notice about your own needs before you found what worked for you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-13.jpg"
   },
   {
     "month": 5,
     "day": 14,
-    "excerpt": "Think of a small thing you do in the evening that makes the next morning easier. What is it like to wake up to something you have already taken care of?",
+    "excerpt": "What small thing do you do in the evening that makes the next morning easier? What is it like to wake up to something you have already taken care of?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-14.jpg"
   },
   {
@@ -821,7 +821,7 @@
   {
     "month": 5,
     "day": 16,
-    "excerpt": "Think of a food you grew to enjoy. What helped it become familiar enough for you to give it another chance?",
+    "excerpt": "Pick a food you grew to enjoy. What helped it become familiar enough for you to give it another chance?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-16.jpg"
   },
   {
@@ -839,13 +839,13 @@
   {
     "month": 5,
     "day": 19,
-    "excerpt": "Think of something small you enjoy that you could share with someone. What would you tell them about it, and what would you leave for them to discover?",
+    "excerpt": "Choose a small thing you enjoy that you could share with someone. What would you tell them about it, and what would you leave for them to discover?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-19.jpg"
   },
   {
     "month": 5,
     "day": 20,
-    "excerpt": "Think of a time something you expected to be difficult went surprisingly well. What turned out to help?",
+    "excerpt": "Look back on something you expected to be difficult that went surprisingly well. What turned out to help?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-20.jpg"
   },
   {
@@ -857,19 +857,19 @@
   {
     "month": 5,
     "day": 22,
-    "excerpt": "Think of a meal when the person who cooked was the last to sit down. What changed at the table once they joined you?",
+    "excerpt": "Picture the table at a meal when the person who cooked was the last to sit down. What changed at the table once they joined you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-22.jpg"
   },
   {
     "month": 5,
     "day": 23,
-    "excerpt": "Think of a familiar food and one ingredient you were surprised to learn was in it. What did you start to notice when you tasted it again?",
+    "excerpt": "Name an ingredient you were surprised to learn was in a familiar food. What did you start to notice when you tasted it again?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-23.jpg"
   },
   {
     "month": 5,
     "day": 24,
-    "excerpt": "Think of a time someone pointed out a detail you had been passing over. What did it show you about what they pay attention to?",
+    "excerpt": "What detail had you been passing over until someone pointed it out? What did it show you about what they pay attention to?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-24.jpg"
   },
   {
@@ -881,7 +881,7 @@
   {
     "month": 5,
     "day": 26,
-    "excerpt": "Think of something you watched grow more slowly than you expected. What helped you notice progress while there was still little to show?",
+    "excerpt": "Bring to mind something you watched grow more slowly than you expected. What helped you notice progress while there was still little to show?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-26.jpg"
   },
   {
@@ -893,7 +893,7 @@
   {
     "month": 5,
     "day": 28,
-    "excerpt": "Think of a dish you have eaten in more than one version. What taste or texture makes it feel like the same dish to you?",
+    "excerpt": "Which dish have you eaten in more than one version? What taste or texture makes it feel like the same dish to you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-28.jpg"
   },
   {
@@ -905,7 +905,7 @@
   {
     "month": 5,
     "day": 30,
-    "excerpt": "Think of a task you usually do all at once. If you felt up to doing just a little today, which part would still feel worth doing?",
+    "excerpt": "Pick a task you usually do all at once. If you felt up to doing just a little today, which part would still feel worth doing?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/05-30.jpg"
   },
   {
@@ -929,13 +929,13 @@
   {
     "month": 6,
     "day": 3,
-    "excerpt": "Think of something you put in plain sight because you wanted to remember it. How long did it keep catching your attention there?",
+    "excerpt": "What have you put in plain sight to help yourself remember it? How long did it keep catching your attention there?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-03.jpg"
   },
   {
     "month": 6,
     "day": 4,
-    "excerpt": "Think of a place where you like to read. What is it about the light there that helps you take your time with the words?",
+    "excerpt": "Where do you like to read? What is it about the light there that helps you take your time with the words?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-04.jpg"
   },
   {
@@ -953,7 +953,7 @@
   {
     "month": 6,
     "day": 7,
-    "excerpt": "Think of a small repair that blends in well enough to go unnoticed. Would you want the work to be visible, and to whom?",
+    "excerpt": "Picture a small repair that blends in well enough to go unnoticed. Would you want the work to be visible, and to whom?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-07.jpg"
   },
   {
@@ -971,7 +971,7 @@
   {
     "month": 6,
     "day": 10,
-    "excerpt": "Think of a time you saw light under a closed door. What did that small strip of light tell you about what was happening on the other side?",
+    "excerpt": "Picture a closed door you once saw light underneath. What did that small strip of light tell you about what was happening on the other side?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-10.jpg"
   },
   {
@@ -1001,7 +1001,7 @@
   {
     "month": 6,
     "day": 15,
-    "excerpt": "Think of a color that helps you recognize a familiar place. What else would tell you where you were if its color changed?",
+    "excerpt": "Which color helps you recognize a familiar place? What else would tell you where you were if its color changed?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-15.jpg"
   },
   {
@@ -1037,19 +1037,19 @@
   {
     "month": 6,
     "day": 21,
-    "excerpt": "Think of a color you liked in one place and saw differently in another. What was it about the light that changed how you felt about it?",
+    "excerpt": "Recall a color you liked in one place and saw differently in another. What was it about the light that changed how you felt about it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-21.jpg"
   },
   {
     "month": 6,
     "day": 22,
-    "excerpt": "Think of a task you learned to do by feel. What did you need to see when you were first getting it right?",
+    "excerpt": "Name a task you learned to do by feel. What did you need to see when you were first getting it right?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-22.jpg"
   },
   {
     "month": 6,
     "day": 23,
-    "excerpt": "Think of a light you look for on your way home after dark. How does seeing it change the way the rest of the trip feels?",
+    "excerpt": "What light do you look for on your way home after dark? How does seeing it change the way the rest of the trip feels?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-23.jpg"
   },
   {
@@ -1061,7 +1061,7 @@
   {
     "month": 6,
     "day": 25,
-    "excerpt": "Think of a time someone showed you a different way to eat a familiar food. What did you notice when you tried it their way?",
+    "excerpt": "Revisit the moment someone showed you a different way to eat a familiar food. What did you notice when you tried it their way?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-25.jpg"
   },
   {
@@ -1073,13 +1073,13 @@
   {
     "month": 6,
     "day": 27,
-    "excerpt": "Think of a place you only know under artificial light. If you saw it in daylight, what would you be most curious to see?",
+    "excerpt": "Picture a place you only know under artificial light. If you saw it in daylight, what would you be most curious to see?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-27.jpg"
   },
   {
     "month": 6,
     "day": 28,
-    "excerpt": "Think of an outdoor light you pass at night. How might it feel to someone finding their way home or to someone settling down to sleep nearby?",
+    "excerpt": "Pick an outdoor light you pass at night. How might it feel to someone finding their way home or to someone settling down to sleep nearby?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/06-28.jpg"
   },
   {
@@ -1097,7 +1097,7 @@
   {
     "month": 7,
     "day": 1,
-    "excerpt": "Think of a seasonal food you look forward to eating. How does knowing it is only available for a short time change the way you enjoy it?",
+    "excerpt": "Which seasonal food do you look forward to eating? How does knowing it is only available for a short time change the way you enjoy it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-01.jpg"
   },
   {
@@ -1157,7 +1157,7 @@
   {
     "month": 7,
     "day": 11,
-    "excerpt": "Think of something you are anxious to get right. What could one rough trial teach you before you put more energy into it?",
+    "excerpt": "Choose something you are anxious to get right. What could one rough trial teach you before you put more energy into it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-11.jpg"
   },
   {
@@ -1175,7 +1175,7 @@
   {
     "month": 7,
     "day": 14,
-    "excerpt": "Think of a place you feel welcome even when you arrive tired. Which thing people do there makes it easier to settle in?",
+    "excerpt": "Where do you feel welcome even when you arrive tired? Which thing people do there makes it easier to settle in?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-14.jpg"
   },
   {
@@ -1193,13 +1193,13 @@
   {
     "month": 7,
     "day": 17,
-    "excerpt": "Think of one activity that gives you more energy than it takes. What part of it leaves you feeling ready for something else?",
+    "excerpt": "Name an activity that gives you more energy than it takes. What part of it leaves you feeling ready for something else?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-17.jpg"
   },
   {
     "month": 7,
     "day": 18,
-    "excerpt": "Think of a food you enjoy both warm and cool. What do you notice about its texture at one temperature that you might miss at the other?",
+    "excerpt": "Pick a food you enjoy both warm and cool. What do you notice about its texture at one temperature that you might miss at the other?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-18.jpg"
   },
   {
@@ -1211,7 +1211,7 @@
   {
     "month": 7,
     "day": 20,
-    "excerpt": "Think of a hot day when a gathering drifted into the shade. What changed in the conversation once everyone moved?",
+    "excerpt": "Picture a gathering that drifted into the shade on a hot day. What changed in the conversation once everyone moved?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-20.jpg"
   },
   {
@@ -1223,13 +1223,13 @@
   {
     "month": 7,
     "day": 22,
-    "excerpt": "Think of a task you tend to push past the point of being tired. What tells you early on that a break would help?",
+    "excerpt": "Choose a task you tend to keep doing past the point of being tired. What tells you early on that a break would help?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-22.jpg"
   },
   {
     "month": 7,
     "day": 23,
-    "excerpt": "Think of a time you and someone else disagreed and were still able to enjoy each other's company afterward. What made it possible to continue with each other?",
+    "excerpt": "Recall a disagreement after which you and the other person still enjoyed each other's company. What made it possible to continue with each other?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-23.jpg"
   },
   {
@@ -1241,7 +1241,7 @@
   {
     "month": 7,
     "day": 25,
-    "excerpt": "Think of a time when you were frustrated and someone took the time to listen without judgement. What did they do that helped you feel heard? When was the last time you listened that way to someone else?",
+    "excerpt": "Remember being frustrated and having someone take the time to listen without judgement. What did they do that helped you feel heard? When was the last time you listened that way to someone else?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-25.jpg"
   },
   {
@@ -1265,7 +1265,7 @@
   {
     "month": 7,
     "day": 29,
-    "excerpt": "Think of a time you stayed committed after your initial excitement wore off. Which part was still worth the energy it took?",
+    "excerpt": "Look back on something you stayed committed to after your initial excitement wore off. Which part was still worth the energy it took?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/07-29.jpg"
   },
   {
@@ -1283,13 +1283,13 @@
   {
     "month": 8,
     "day": 1,
-    "excerpt": "Think of an occasion when a familiar explanation stopped making sense to you. What detail made you question it?",
+    "excerpt": "When did a familiar explanation stop making sense to you? What detail made you question it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-01.jpg"
   },
   {
     "month": 8,
     "day": 2,
-    "excerpt": "Think of a meal you enjoyed eating alone. What did you appreciate about having the table to yourself?",
+    "excerpt": "Recall a meal you enjoyed eating alone. What did you appreciate about having the table to yourself?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-02.jpg"
   },
   {
@@ -1355,19 +1355,19 @@
   {
     "month": 8,
     "day": 13,
-    "excerpt": "Think of a time someone asked whether you wanted a suggestion before offering one. What difference did being asked first make to how you heard it?",
+    "excerpt": "Go back to a moment when someone asked whether you wanted a suggestion before offering one. What difference did being asked first make to how you heard it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-13.jpg"
   },
   {
     "month": 8,
     "day": 14,
-    "excerpt": "Think of a decision you arrived at abruptly after taking a break from it. What seemed obvious when you returned to it?",
+    "excerpt": "Bring to mind a decision you reached suddenly after taking a break from it. What seemed obvious when you returned to it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-14.jpg"
   },
   {
     "month": 8,
     "day": 15,
-    "excerpt": "Think of a time you needed to leave a gathering early. What did someone say or do that helped you feel comfortable going?",
+    "excerpt": "Go back to a gathering you needed to leave early. What did someone say or do that helped you feel comfortable going?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-15.jpg"
   },
   {
@@ -1421,19 +1421,19 @@
   {
     "month": 8,
     "day": 24,
-    "excerpt": "Think of something out of place that caught your attention recently. What did noticing it tell you about what you had come to expect?",
+    "excerpt": "What caught your attention recently because it was out of place? What did noticing it tell you about what you had come to expect?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-24.jpg"
   },
   {
     "month": 8,
     "day": 25,
-    "excerpt": "Think of an ordinary favor someone did for you. Recall the moment you realized they had done it.",
+    "excerpt": "Pick an ordinary favor someone did for you. Recall the moment you realized they had done it.",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-25.jpg"
   },
   {
     "month": 8,
     "day": 26,
-    "excerpt": "Think of a time you were missing something you needed and made do with what was close at hand. What surprised you about what you could make work?",
+    "excerpt": "Recall making do with what was close at hand when you were missing something you needed. What surprised you about what you could make work?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-26.jpg"
   },
   {
@@ -1457,7 +1457,7 @@
   {
     "month": 8,
     "day": 30,
-    "excerpt": "Think of a question you only knew how to answer after the conversation ended. What became clearer when you had time to think without someone waiting for a reply?",
+    "excerpt": "Which question did you only know how to answer after the conversation ended? What became clearer when you had time to think without someone waiting for a reply?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/08-30.jpg"
   },
   {
@@ -1499,13 +1499,13 @@
   {
     "month": 9,
     "day": 6,
-    "excerpt": "Think of a place you know by the sound of footsteps on its floor or path. What comes to mind when you remember that sound?",
+    "excerpt": "Which place do you recognize by the sound of footsteps on its floor or path? What comes to mind when you remember that sound?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-06.jpg"
   },
   {
     "month": 9,
     "day": 7,
-    "excerpt": "Think of one expectation you inherited that still shapes your day. Where does it help, and where have you outgrown it?",
+    "excerpt": "Name one expectation you inherited that still shapes your day. Where does it help, and where have you outgrown it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-07.jpg"
   },
   {
@@ -1523,7 +1523,7 @@
   {
     "month": 9,
     "day": 10,
-    "excerpt": "Think of a small change you made to a space you use every day. What did you find yourself doing differently after you got used to it?",
+    "excerpt": "Recall a small change you made to a space you use every day. What did you find yourself doing differently after you got used to it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-10.jpg"
   },
   {
@@ -1541,7 +1541,7 @@
   {
     "month": 9,
     "day": 13,
-    "excerpt": "Think of a place where someone made room for you to join them. How does that change your feelings of that place?",
+    "excerpt": "Where did someone make room for you to join them? How does that change your feelings of that place?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-13.jpg"
   },
   {
@@ -1553,7 +1553,7 @@
   {
     "month": 9,
     "day": 15,
-    "excerpt": "Think of a fruit you enjoyed recently. How does thinking about the time it took to grow change your appreciation of it?",
+    "excerpt": "Recall a fruit you enjoyed recently. How does thinking about the time it took to grow change your appreciation of it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-15.jpg"
   },
   {
@@ -1565,7 +1565,7 @@
   {
     "month": 9,
     "day": 17,
-    "excerpt": "Think of a small thing someone does regularly that you have come to count on. What is easier for you because they keep doing it?",
+    "excerpt": "What small thing does someone do regularly that you have come to count on? What is easier for you because they keep doing it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-17.jpg"
   },
   {
@@ -1577,7 +1577,7 @@
   {
     "month": 9,
     "day": 19,
-    "excerpt": "Think of something you were taught to do a certain way. Which step still earns its place when you do it today?",
+    "excerpt": "Pick something you were taught to do a certain way. Which step still earns its place when you do it today?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-19.jpg"
   },
   {
@@ -1607,13 +1607,13 @@
   {
     "month": 9,
     "day": 24,
-    "excerpt": "Think of something you fixed and still use. What do you appreciate about it now that you know more about how it was put together?",
+    "excerpt": "Name something you fixed and still use. What do you appreciate about it now that you know more about how it was put together?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-24.jpg"
   },
   {
     "month": 9,
     "day": 25,
-    "excerpt": "Think of something you and someone else both use. How did you settle on a place to keep it, and what makes that spot work for both of you?",
+    "excerpt": "Choose an item you and someone else both use. How did you settle on a place to keep it, and what makes that spot work for both of you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-25.jpg"
   },
   {
@@ -1625,7 +1625,7 @@
   {
     "month": 9,
     "day": 27,
-    "excerpt": "Think of a possession you would choose again today. What has made it worth the space it takes up?",
+    "excerpt": "Which of your possessions would you choose again today? What has made it worth the space it takes up?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/09-27.jpg"
   },
   {
@@ -1649,7 +1649,7 @@
   {
     "month": 10,
     "day": 1,
-    "excerpt": "Think of a time you made a mistake and someone helped you understand it without making you feel singled out. What do you remember about the way they spoke to you?",
+    "excerpt": "Go back to a mistake someone helped you understand without making you feel singled out. What do you remember about the way they spoke to you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/10-01.jpg"
   },
   {
@@ -1691,13 +1691,13 @@
   {
     "month": 10,
     "day": 8,
-    "excerpt": "Think of a person whose work you benefit from and rarely see. Follow one small thing they did through to its effect on your day.",
+    "excerpt": "Whose work do you benefit from and rarely see? Follow one small thing they did through to its effect on your day.",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/10-08.jpg"
   },
   {
     "month": 10,
     "day": 9,
-    "excerpt": "Think of a meal with your favorite dessert.  How does it feel when you first see the dessert?",
+    "excerpt": "Picture a meal that includes your favorite dessert.  How does it feel when you first see the dessert?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/10-09.jpg"
   },
   {
@@ -1745,7 +1745,7 @@
   {
     "month": 10,
     "day": 17,
-    "excerpt": "Think of a time an idea you offered became something a group did together. What did it feel like when someone remembered where it started?",
+    "excerpt": "Remember when an idea you offered turned into something a group did together. What did it feel like when someone remembered where it started?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/10-17.jpg"
   },
   {
@@ -1787,7 +1787,7 @@
   {
     "month": 10,
     "day": 24,
-    "excerpt": "Think of an inexpensive food you are always glad to have on hand. What do you appreciate about knowing it is there when you need it?",
+    "excerpt": "Which inexpensive food are you always glad to have on hand? What do you appreciate about knowing it is there when you need it?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/10-24.jpg"
   },
   {
@@ -1817,7 +1817,7 @@
   {
     "month": 10,
     "day": 29,
-    "excerpt": "Think of a question you chose to save for when you and the other person could talk privately. What did waiting give both of you room to say?",
+    "excerpt": "Recall saving a question until you and the other person could talk privately. What did waiting give both of you room to say?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/10-29.jpg"
   },
   {
@@ -1829,7 +1829,7 @@
   {
     "month": 10,
     "day": 31,
-    "excerpt": "Think of something you understand better because you saw it under different circumstances. What had your first view kept out of sight?",
+    "excerpt": "Name something you understand better after seeing it under different circumstances. What had your first view kept out of sight?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/10-31.jpg"
   },
   {
@@ -1883,7 +1883,7 @@
   {
     "month": 11,
     "day": 9,
-    "excerpt": "Think of a dish you enjoyed greatly. What was it about that dish that appealed to you so?",
+    "excerpt": "Bring to mind a dish you especially enjoyed. What was it about that dish that appealed to you so?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-09.jpg"
   },
   {
@@ -1895,7 +1895,7 @@
   {
     "month": 11,
     "day": 11,
-    "excerpt": "Think of something someone passed on to you because they were finished with it. How do you use it now in a way they might never have pictured?",
+    "excerpt": "What did someone pass on to you because they were finished with it? How do you use it now in a way they might never have pictured?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-11.jpg"
   },
   {
@@ -1907,7 +1907,7 @@
   {
     "month": 11,
     "day": 13,
-    "excerpt": "Think of a time you stayed at the table after everyone had finished eating. What did you enjoy about that extra time together?",
+    "excerpt": "Return to a meal when you stayed at the table after everyone had finished eating. What did you enjoy about that extra time together?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-13.jpg"
   },
   {
@@ -1919,19 +1919,19 @@
   {
     "month": 11,
     "day": 15,
-    "excerpt": "Think of something you no longer use but can still picture clearly. What small detail has stayed with you, and what does it bring back about that part of your life?",
+    "excerpt": "What do you no longer use but can still picture clearly? What small detail has stayed with you, and what does it bring back about that part of your life?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-15.jpg"
   },
   {
     "month": 11,
     "day": 16,
-    "excerpt": "Think of something that ended by agreement. What helped you recognize that it had run its course?",
+    "excerpt": "Look back on something that ended by agreement. What helped you recognize that it had run its course?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-16.jpg"
   },
   {
     "month": 11,
     "day": 17,
-    "excerpt": "Think of a goodbye that felt rushed. If you had another moment, what would you have liked to say?",
+    "excerpt": "Go back to a goodbye that felt rushed. If you had another moment, what would you have liked to say?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-17.jpg"
   },
   {
@@ -1955,7 +1955,7 @@
   {
     "month": 11,
     "day": 21,
-    "excerpt": "Think of something in your life that has come to an end. If you wanted to mark it quietly for yourself, what would you do?",
+    "excerpt": "Name something in your life that has come to an end. If you wanted to mark it quietly for yourself, what would you do?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-21.jpg"
   },
   {
@@ -1985,13 +1985,13 @@
   {
     "month": 11,
     "day": 26,
-    "excerpt": "Think of a place or activity you no longer have access to. Are there words or expressions from it you still find yourself using?",
+    "excerpt": "Bring to mind a place or activity you no longer have access to. Are there words or expressions from it you still find yourself using?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-26.jpg"
   },
   {
     "month": 11,
     "day": 27,
-    "excerpt": "Think of a meal you enjoyed and saved a little of for another day. What did it feel like to have something familiar to look forward to?",
+    "excerpt": "Remember saving a little of a meal you enjoyed for another day. What did it feel like to have something familiar to look forward to?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-27.jpg"
   },
   {
@@ -2003,7 +2003,7 @@
   {
     "month": 11,
     "day": 29,
-    "excerpt": "Think of one ordinary thing you hope someone will carry on after you are gone. What makes it worth passing on?",
+    "excerpt": "What ordinary thing do you hope someone will carry on after you are gone? What makes it worth passing on?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/11-29.jpg"
   },
   {
@@ -2027,7 +2027,7 @@
   {
     "month": 12,
     "day": 3,
-    "excerpt": "Think of a commitment you are glad you kept. What do you remember about the first time showing up felt worthwhile?",
+    "excerpt": "Name a commitment you are glad you kept. What do you remember about the first time showing up felt worthwhile?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-03.jpg"
   },
   {
@@ -2039,7 +2039,7 @@
   {
     "month": 12,
     "day": 5,
-    "excerpt": "Think of an activity you would still make time for if no one knew you did it. Which part is worth returning to?",
+    "excerpt": "What activity would you still make time for if no one knew you did it? Which part is worth returning to?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-05.jpg"
   },
   {
@@ -2051,13 +2051,13 @@
   {
     "month": 12,
     "day": 7,
-    "excerpt": "Think of a story you tell differently depending on who is listening. What detail do you keep because it matters to you, whoever is there?",
+    "excerpt": "Pick a story you tell differently depending on who is listening. What detail do you keep because it matters to you, whoever is there?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-07.jpg"
   },
   {
     "month": 12,
     "day": 8,
-    "excerpt": "Think of a time someone thanked you for something you had hardly noticed doing. What did their thanks help you see about why it mattered?",
+    "excerpt": "What did someone thank you for that you had hardly noticed doing? What did their thanks help you see about why it mattered?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-08.jpg"
   },
   {
@@ -2075,7 +2075,7 @@
   {
     "month": 12,
     "day": 11,
-    "excerpt": "Think of a time someone told you why a small part of a task you did together mattered to them. What did you do differently once you knew?",
+    "excerpt": "Remember when someone told you why a small part of a task you did together mattered to them. What did you do differently once you knew?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-11.jpg"
   },
   {
@@ -2111,7 +2111,7 @@
   {
     "month": 12,
     "day": 17,
-    "excerpt": "Think of a time someone encouraged you while you were still working toward something that mattered to you. What words came back to you as you kept going?",
+    "excerpt": "Go back to a moment when someone encouraged you while you were still working toward something that mattered to you. What words came back to you as you kept going?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-17.jpg"
   },
   {
@@ -2123,13 +2123,13 @@
   {
     "month": 12,
     "day": 19,
-    "excerpt": "Think of a food you eat on a special occasion. If someone were trying it for the first time, what would you tell them about why it matters to you?",
+    "excerpt": "Choose a food you eat on a special occasion. If someone were trying it for the first time, what would you tell them about why it matters to you?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-19.jpg"
   },
   {
     "month": 12,
     "day": 20,
-    "excerpt": "Think of a time someone made a dish they knew you liked. How did it feel to know they had remembered?",
+    "excerpt": "When did someone make a dish they knew you liked? How did it feel to know they had remembered?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-20.jpg"
   },
   {
@@ -2153,7 +2153,7 @@
   {
     "month": 12,
     "day": 24,
-    "excerpt": "Think of a place you grew to love that made little impression on your first visit. What did you come to appreciate once you knew it better?",
+    "excerpt": "Picture a place you grew to love that made little impression on your first visit. What did you come to appreciate once you knew it better?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-24.jpg"
   },
   {
@@ -2165,7 +2165,7 @@
   {
     "month": 12,
     "day": 26,
-    "excerpt": "Think of one person, place, or activity you would like to give more attention to. What could you make room for this week?",
+    "excerpt": "Name one person, place, or activity you would like to give more attention to. What could you make room for this week?",
     "image": "https://raw.githubusercontent.com/swishyswoosh/enduring-calendars/main/data/calendars/Mindfulness/backdrops/12-26.jpg"
   },
   {
