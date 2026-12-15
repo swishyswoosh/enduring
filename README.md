@@ -14,6 +14,16 @@ Enduring checks calendars you add for updates daily.
 
 For custom perpetual calendars, see the format specification: [JSON calendar format](docs/calendar-format.md)
 
+## Restore missing Mindfulness backdrops
+
+In **Settings**, open the menu next to **Mindfulness** and choose **Edit**.
+Replace the **Calendar URL** with the URL below, then tap **Save calendar**.
+This reloads the backdrops in your saved calendar.
+
+```text
+https://raw.githubusercontent.com/swishyswoosh/enduring/refs/heads/main/data/calendars/Mindfulness/Mindfulness.json?backdrops=lfs
+```
+
 ## Privacy
 
 Enduring works without *any* account, ads, tracking, or analytics. Your saved calendars and settings are stored on your device, and searches run offline.
