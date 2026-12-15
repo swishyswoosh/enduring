@@ -1,0 +1,55 @@
+name: Git LFS assets
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  asset-size:
+    name: Check Git LFS assets
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Check binary assets at or above 500 KB
+        run: |
+          python3 - <<'PY'
+          import os
+          import subprocess
+
+          limit = 500_000
+
+          def git(*args, **kwargs):
+              return subprocess.check_output(["git", *args], **kwargs)
+
+          tree = git("write-tree").strip().decode("ascii")
+          empty = git("hash-object", "-t", "tree", "--stdin", input=b"").strip().decode("ascii")
+          sizes = {}
+          for entry in git("ls-tree", "-rlz", tree).split(b"\0"):
+              if entry:
+                  metadata, path = entry.split(b"\t", 1)
+                  _, kind, _, size = metadata.split()
+                  if kind == b"blob" and int(size) >= limit:
+                      sizes[path] = int(size)
+
+          # Compare the staged tree with an empty one to inspect every tracked path.
+          stats = git("diff", "--numstat", "-z", "--no-renames",
+                      "--no-ext-diff", "--no-textconv", empty, tree)
+          violations = []
+          for entry in stats.split(b"\0"):
+              if entry:
+                  added, removed, path = entry.split(b"\t", 2)
+                  if added == removed == b"-" and path in sizes:
+                      violations.append(path)
+
+          if violations:
+              print("Store these binary assets in Git LFS before committing them:")
+              for path in violations:
+                  print(f"  {sizes[path]:,} bytes  {os.fsdecode(path)!r}")
+              raise SystemExit(1)
+          PY
