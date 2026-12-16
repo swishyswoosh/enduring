@@ -102,6 +102,20 @@ internal fun EnduringApp(
         }
     }
 
+    fun selectSection(item: Section) {
+        when {
+            item == Section.Today -> {
+                dateOverride = null
+                previewCalendarId = null
+            }
+            item == Section.Calendar && section != Section.Calendar -> {
+                calendarMonth = date.withDayOfMonth(1).toEpochDay()
+            }
+        }
+        excerptReturn = null
+        section = item
+    }
+
     BackHandler(enabled = section != Section.Today || excerptReturn != null, onBack = ::navigateBack)
 
     Scaffold(
@@ -150,17 +164,7 @@ internal fun EnduringApp(
                         Section.Search to Icons.Filled.Search).forEach { (item, icon) ->
                         NavigationBarItem(
                             selected = section == item,
-                            onClick = {
-                                if (item == Section.Today) {
-                                    dateOverride = null
-                                    previewCalendarId = null
-                                }
-                                if (item == Section.Calendar && section != Section.Calendar) {
-                                    calendarMonth = date.withDayOfMonth(1).toEpochDay()
-                                }
-                                excerptReturn = null
-                                section = item
-                            },
+                            onClick = { selectSection(item) },
                             icon = { Icon(icon, contentDescription = null) },
                             label = { Text(item.label) },
                         )
@@ -179,6 +183,7 @@ internal fun EnduringApp(
                     passageTextSize = passageTextSize,
                     setPassageTextSize = setPassageTextSize,
                     changeDate = setDate,
+                    chooseDate = { selectSection(Section.Calendar) },
                 )
                 Section.Calendar -> CalendarScreen(
                     selected = date,

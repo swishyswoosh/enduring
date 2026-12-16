@@ -1,6 +1,7 @@
 package app.enduring
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -77,6 +79,7 @@ fun ExcerptScreen(
     passageTextSize: PassageTextSize?,
     setPassageTextSize: (PassageTextSize?) -> Unit,
     changeDate: (LocalDate) -> Unit,
+    chooseDate: () -> Unit,
 ) {
     val datePage = (date.toEpochDay() - firstExcerptDate.toEpochDay()).toInt()
     val pager = rememberPagerState(initialPage = datePage) { excerptPageCount }
@@ -98,8 +101,13 @@ fun ExcerptScreen(
             ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", Modifier.size(18.dp))
             }
-            Text(date.shortDate(), Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Text(
+                text = date.shortDate(),
+                modifier = Modifier.weight(1f)
+                    .clickable(onClickLabel = "Choose date", role = Role.Button, onClick = chooseDate),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
             IconButton(
                 onClick = { changeDate(date.plusDays(1)) },
                 modifier = dateButtonSize,

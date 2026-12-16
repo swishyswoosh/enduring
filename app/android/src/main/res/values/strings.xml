@@ -15,7 +15,6 @@
     <string name="remove">Remove</string>
     <string name="widget_speech_starting">Starting the Android voice…</string>
     <string name="widget_speech_speaking">Reading the excerpt aloud…</string>
-    <string name="widget_speech_finished">Finished reading.</string>
     <string name="widget_speech_no_excerpt">This excerpt is no longer available.</string>
     <string name="widget_speech_unavailable">Android couldn’t read this excerpt aloud. Check your text-to-speech settings.</string>
     <string name="widget_speech_stop">Stop</string>

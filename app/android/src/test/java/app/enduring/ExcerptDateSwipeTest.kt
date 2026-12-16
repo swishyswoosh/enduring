@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,6 +41,7 @@ class ExcerptDateSwipeTest {
     private val store = ExcerptStore.open(context)
     private val start = LocalDate.of(2026, 12, 8)
     private val date = mutableStateOf(start)
+    private val calendar = SavedCalendar("test", "Swipe calendar", "https://example.org/calendar.json")
 
     @After fun closeStore() = store.close()
 
@@ -89,6 +92,37 @@ class ExcerptDateSwipeTest {
         compose.runOnIdle { assertEquals(start, date.value) }
     }
 
+    @Test fun tappingDateOpensItsMonthAndSelectingADayOpensItsExcerpt() {
+        val repository = repositoryWithExcerpts()
+        val paper = EnduringPalette.Paper
+        val decemberFirst = start.withDayOfMonth(1)
+        val locale = context.resources.configuration.locales[0] ?: Locale.US
+        compose.setContent {
+            EnduringTheme(paper) {
+                EnduringApp(
+                    repository = repository,
+                    calendars = listOf(calendar),
+                    today = decemberFirst.minusDays(1),
+                    theme = paper,
+                    themeSelection = ThemeSelection(paper, paper, EnduringPalette.Ink),
+                    selectedCalendar = calendar,
+                    passageTextSize = null,
+                    widgetRequest = null,
+                    consumeWidgetRequest = {},
+                    setTheme = {},
+                    setPassageTextSize = {},
+                    setCalendar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Next day").performClick()
+        compose.onNodeWithText(decemberFirst.formatDate("MMMMd", locale)).performTouchInput { click() }
+        compose.onNodeWithContentDescription(start.formatDate("yMMMMEEEEd", locale))
+            .performTouchInput { click() }
+        awaitExcerpt("Today’s excerpt")
+    }
+
     @Test fun verticalDragDoesNotChangeTheDate() {
         val today = (1..80).joinToString("\n") { "Line $it of today’s excerpt." }
         showExcerpt(LayoutDirection.Ltr, today = today)
@@ -114,7 +148,27 @@ class ExcerptDateSwipeTest {
     }
 
     private fun showExcerpt(layoutDirection: LayoutDirection, today: String = "Today’s excerpt") {
-        val calendar = SavedCalendar("test", "Swipe calendar", "https://example.org/calendar.json")
+        val repository = repositoryWithExcerpts(today)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                EnduringTheme(EnduringPalette.Paper) {
+                    ExcerptScreen(
+                        repository = repository,
+                        calendar = calendar,
+                        date = date.value,
+                        theme = EnduringPalette.Paper,
+                        passageTextSize = null,
+                        setPassageTextSize = {},
+                        changeDate = { date.value = it },
+                        chooseDate = {},
+                    )
+                }
+            }
+        }
+        awaitExcerpt(today)
+    }
+
+    private fun repositoryWithExcerpts(today: String = "Today’s excerpt"): CalendarRepository {
         runBlocking {
             val dao = store.calendars()
             dao.insertCalendar(calendar)
@@ -131,15 +185,7 @@ class ExcerptDateSwipeTest {
                 },
             )
         }
-        val repository = CalendarRepository(context, store)
-        compose.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                EnduringTheme(EnduringPalette.Paper) {
-                    ExcerptScreen(repository, calendar, date.value, EnduringPalette.Paper, null, {}, { date.value = it })
-                }
-            }
-        }
-        awaitExcerpt(today)
+        return CalendarRepository(context, store)
     }
 
     private fun awaitExcerpt(body: String) {

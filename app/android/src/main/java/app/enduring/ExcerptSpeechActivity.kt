@@ -99,7 +99,7 @@ class ExcerptSpeechActivity : ComponentActivity() {
 
         fun speakChunk(index: Int) {
             if (index == chunks.size) {
-                state = SpeechState.Finished
+                finish()
             } else if (ready.speak(chunks[index], TextToSpeech.QUEUE_FLUSH, null, index.toString()) != TextToSpeech.SUCCESS) {
                 state = SpeechState.Unavailable
             }
@@ -142,7 +142,6 @@ class ExcerptSpeechActivity : ComponentActivity() {
     private enum class SpeechState(val message: Int) {
         Starting(R.string.widget_speech_starting),
         Speaking(R.string.widget_speech_speaking),
-        Finished(R.string.widget_speech_finished),
         NoExcerpt(R.string.widget_speech_no_excerpt),
         Unavailable(R.string.widget_speech_unavailable),
     }
