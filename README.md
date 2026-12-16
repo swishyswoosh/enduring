@@ -2,6 +2,8 @@
 
 Enduring is an Android app for daily excerpts and pictures. Browse by date, search excerpts, or add a home-screen widget for today’s entry.
 
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.enduring%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fswishyswoosh%2Fenduring%22%2C%22author%22%3A%22swishyswoosh%22%2C%22name%22%3A%22Enduring%22%2C%22additionalSettings%22%3A%22%7B%7D%22%7D"><img src="docs/obtainium-badge.png" alt="Get it on Obtainium" width="200"></a>
+
 <pre><picture><source media="(min-width: 768px) and (pointer: fine)" srcset="https://media.githubusercontent.com/media/swishyswoosh/enduring/main/docs/screenshots/mindfulness-calendar.png 3x"><source media="(max-width: 767px), (pointer: coarse)" srcset="https://media.githubusercontent.com/media/swishyswoosh/enduring/main/docs/screenshots/mindfulness-calendar.png 3.375x"><img src="https://media.githubusercontent.com/media/swishyswoosh/enduring/main/docs/screenshots/mindfulness-calendar.png" alt="Enduring showing a Mindfulness prompt"></picture> <picture><source media="(min-width: 768px) and (pointer: fine)" srcset="https://raw.githubusercontent.com/swishyswoosh/enduring/main/docs/screenshots/settings.png 3x"><source media="(max-width: 767px), (pointer: coarse)" srcset="https://raw.githubusercontent.com/swishyswoosh/enduring/main/docs/screenshots/settings.png 3.375x"><img src="docs/screenshots/settings.png" alt="Enduring Settings showing calendars, themes, and About"></picture></pre>
 
 ## Add a calendar
@@ -13,16 +15,6 @@ Enduring is an Android app for daily excerpts and pictures. Browse by date, sear
 Enduring checks calendars you add for updates daily.
 
 For custom perpetual calendars, see the format specification: [JSON calendar format](docs/calendar-format.md)
-
-## Restore missing Mindfulness backdrops
-
-In **Settings**, open the menu next to **Mindfulness** and choose **Edit**.
-Replace the **Calendar URL** with the URL below, then tap **Save calendar**.
-This reloads the backdrops in your saved calendar.
-
-```text
-https://raw.githubusercontent.com/swishyswoosh/enduring/refs/heads/main/data/calendars/Mindfulness/Mindfulness.json?backdrops=lfs
-```
 
 ## Privacy
 

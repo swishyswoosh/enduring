@@ -1,0 +1,11 @@
+{
+  "apps": [
+    {
+      "id": "app.enduring",
+      "url": "https://github.com/swishyswoosh/enduring",
+      "author": "swishyswoosh",
+      "name": "Enduring",
+      "additionalSettings": "{}"
+    }
+  ]
+}
