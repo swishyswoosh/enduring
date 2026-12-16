@@ -5,12 +5,12 @@ import android.content.Context
 class EnduringPreferences(context: Context) {
     private val settings = context.applicationContext.getSharedPreferences("enduring", Context.MODE_PRIVATE)
 
-    val calendarId: String
-        get() = settings.getString("calendar_id", null) ?: DEFAULT_CALENDAR_ID
+    val selectedCalendarId: String
+        get() = settings.getString("calendar_id", null) ?: BUNDLED_CALENDAR_ID
 
-    fun saveCalendarId(id: String): Boolean {
-        if (id == calendarId) return true
-        val previous = calendarId
+    fun saveSelectedCalendarId(id: String): Boolean {
+        if (id == selectedCalendarId) return true
+        val previous = selectedCalendarId
         if (settings.edit().putString("calendar_id", id).commit()) return true
         settings.edit().putString("calendar_id", previous).apply()
         return false

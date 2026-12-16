@@ -6,6 +6,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.testing.asSnapshot
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -21,8 +22,7 @@ import org.robolectric.annotation.Config
 class CalendarStorageSecurityTest {
     @Test fun aNameBeyondTheEditorLimitCannotBeSavedByRenaming() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        val store = ExcerptStore.open(context)
-        try {
+        withTestExcerptStore(context) { store ->
             val repository = CalendarRepository(context, store)
             val previous = SavedCalendar("bounded-name", "Original", "https://example.org/calendar.json", "")
             store.calendars().insertCalendar(previous)
@@ -33,8 +33,6 @@ class CalendarStorageSecurityTest {
 
             assertTrue(failure is CalendarInputException)
             assertEquals(previous, repository.calendar(previous.id))
-        } finally {
-            store.close()
         }
     }
 
@@ -71,9 +69,8 @@ class CalendarStorageSecurityTest {
 
     @Test fun privatePicturesDoNotBlockAScheduledFeedUpdate() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        markNetworkConnected(context)
-        val store = ExcerptStore.open(context)
-        try {
+        connectTestWifi(context)
+        withTestExcerptStore(context) { store ->
             val repo = CalendarRepository(context, store)
             val original = """{"version":1,"entries":[{"month":3,"day":1,"excerpt":"Original passage."}]}"""
             val updated = """{"version":2,"entries":[
@@ -98,15 +95,12 @@ class CalendarStorageSecurityTest {
                 assertNull(repo.forDate(saved.id, 3, 3))
                 assertEquals("https://example.org/public.jpg", repo.forDate(saved.id, 3, 4)?.imageUrl)
             }
-        } finally {
-            store.close()
         }
     }
 
     @Test fun renamingALanCalendarRevalidatesItsCurrentPeer() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        val store = ExcerptStore.open(context)
-        try {
+        withTestExcerptStore(context) { store ->
             val repo = CalendarRepository(context, store)
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
                 val url = "http://localhost:${server.localPort}/feed"
@@ -120,16 +114,13 @@ class CalendarStorageSecurityTest {
                 assertEquals(saved, repo.calendar(saved.id))
                 assertEquals("From the new address.", repo.forDate(saved.id, 5, 1)?.body)
             }
-        } finally {
-            store.close()
         }
     }
 
     @Test fun scheduledRefreshKeepsTheLatestVersionedCopy() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        markNetworkConnected(context)
-        val store = ExcerptStore.open(context)
-        try {
+        connectTestWifi(context)
+        withTestExcerptStore(context) { store ->
             val repo = CalendarRepository(context, store)
             fun feed(version: Int, text: String): String =
                 """{"version":$version,"entries":[{"month":3,"day":1,"excerpt":"$text"}]}"""
@@ -154,28 +145,22 @@ class CalendarStorageSecurityTest {
                 assertEquals("A different feed.", repo.forDate(saved.id, 3, 1)?.body)
                 assertEquals(1L, store.calendars().feedState(saved.id)?.version)
             }
-        } finally {
-            store.close()
         }
     }
 
     @Test fun renamingAnOlderPublicCalendarCanStillBeDoneOffline() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        val store = ExcerptStore.open(context)
-        try {
+        withTestExcerptStore(context) { store ->
             val initial = SavedCalendar("public", "Old name", "https://calendar.invalid/feed")
             store.calendars().insertCalendar(initial)
             val repo = CalendarRepository(context, store)
             assertEquals(initial.copy(name = "New name"), repo.updateCalendar(initial.id, "New name", initial.url!!))
-        } finally {
-            store.close()
         }
     }
 
     @Test fun oversizedRowsFromAnOlderInstallRemainSafeToOpenAndSearch() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        val db = ExcerptStore.open(context)
-        try {
+        withTestExcerptStore(context) { db ->
             val dao = db.calendars()
             dao.insertCalendar(SavedCalendar("old", "Saved", null))
             val large = "a".repeat(200_000)
@@ -187,20 +172,17 @@ class CalendarStorageSecurityTest {
             assertNull(saved.imageUrl)
             val search = Pager(PagingConfig(pageSize = 40)) { dao.search("\"a*\"", "old") }
             assertTrue(search.flow.asSnapshot().single().excerpt.length <= 4096)
-        } finally {
-            db.close()
         }
     }
 
     @Test fun legacyControlsCannotDisguiseTheExcerptCitationOrSearchResult() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        val db = ExcerptStore.open(context)
         val saved = SavedCalendar("legacy", "Legacy", null)
-        try {
+        withTestExcerptStore(context) { db ->
             db.calendars().insertCalendar(saved)
             db.calendars().insertExcerpts(listOf(StoredExcerpt(calendarId=saved.id, month=1, day=1,
                 body="garden\u202e \u0001wrong\u0002", citation="credit\u202e", imageUrl=null)))
-        } finally { db.close() }
+        }
         val repo = CalendarRepository.open(context)
         val entry = requireNotNull(repo.observeExcerpt(saved.id, 1, 1).first())
         assertEquals("garden� �wrong�", entry.body)
@@ -212,8 +194,7 @@ class CalendarStorageSecurityTest {
 
     @Test fun oldRowsWithEmbeddedNullsCannotMasqueradeAsValidReplacements() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        val db = ExcerptStore.open(context)
-        try {
+        withTestExcerptStore(context) { db ->
             val dao = db.calendars()
             dao.insertCalendar(SavedCalendar("old", "Saved", null))
             val url = "https://example.org/image.jpg"
@@ -224,20 +205,20 @@ class CalendarStorageSecurityTest {
             ))
             assertNull(dao.forDate("old", 1, 3)?.imageUrl)
             val old = dao.calendarEntries("old")
-            assertNotEquals(CalendarFeedEntry(1, 1, "clean", null, null), old[0])
-            assertNotEquals(CalendarFeedEntry(1, 2, "clean", "credit", null), old[1])
-            assertNotEquals(CalendarFeedEntry(1, 3, "clean", null, url), old[2])
-        } finally { db.close() }
+            assertNotEquals(CalendarEntry(1, 1, "clean", null, null), old[0])
+            assertNotEquals(CalendarEntry(1, 2, "clean", "credit", null), old[1])
+            assertNotEquals(CalendarEntry(1, 3, "clean", null, url), old[2])
+        }
     }
 
     @Test fun upgradingVersionFiveKeepsSavedCalendarsAndTheirSearchIndex() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        val store = ExcerptStore.open(context)
         val old = SavedCalendar("test", "My calendar", "http://intranet.local/calendar")
-        store.calendars().insertCalendar(old)
-        store.calendars().insertExcerpts(listOf(StoredExcerpt(calendarId=old.id, month=1, day=3,
-            body="A searchable passage.", citation=null, imageUrl=null)))
-        store.close()
+        withTestExcerptStore(context) { store ->
+            store.calendars().insertCalendar(old)
+            store.calendars().insertExcerpts(listOf(StoredExcerpt(calendarId=old.id, month=1, day=3,
+                body="A searchable passage.", citation=null, imageUrl=null)))
+        }
         context.openOrCreateDatabase("calendars.db", Context.MODE_PRIVATE, null).use { db ->
             db.execSQL("PRAGMA foreign_keys = OFF")
             db.execSQL("CREATE TABLE old_calendar (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, url TEXT)")
@@ -247,58 +228,50 @@ class CalendarStorageSecurityTest {
             db.execSQL("DROP TABLE room_master_table")
             db.version = 5
         }
-        val upgraded = ExcerptStore.open(context)
-        try {
+        withTestExcerptStore(context) { upgraded ->
             assertEquals(old, upgraded.calendars().calendar(old.id))
             assertEquals("A searchable passage.", upgraded.calendars().forDate(old.id, 1, 3)?.body)
             val search = Pager(PagingConfig(pageSize = 40)) { upgraded.calendars().search("passage", old.id) }
             assertEquals(1, search.flow.asSnapshot().size)
-        } finally { upgraded.close() }
+        }
     }
 
     @Suppress("DEPRECATION")
     @Test fun unchangedResponsePinsThePeerOfAnUpgradedLanCalendar() = runBlocking {
         val context: Context = RuntimeEnvironment.getApplication()
-        markNetworkConnected(context)
+        connectTestWifi(context)
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 2500
             val url = "http://127.0.0.1:${server.localPort}/feed"
-            val store = ExcerptStore.open(context)
-            store.calendars().insertCalendar(SavedCalendar("lan", "Saved calendar", url))
-            store.calendars().insertExcerpts(listOf(StoredExcerpt(calendarId="lan", month=10, day=1,
-                body="Keep this.", citation=null, imageUrl=null)))
-            store.calendars().saveFeedState(CalendarFeedState("lan", 1,
-                CalendarValidators(calendarResourceKey(url), "\"same\"", null)))
-            val served = java.util.concurrent.atomic.AtomicBoolean()
-            val listener = thread {
-                try {
-                    server.accept().use { socket ->
-                        val headers = socket.getInputStream().bufferedReader()
-                        while (!headers.readLine().isNullOrEmpty()) { }
-                        socket.getOutputStream().write("HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n".toByteArray())
-                        served.set(true)
-                    }
-                } catch (_: java.net.SocketTimeoutException) { }
+            withTestExcerptStore(context) { store ->
+                store.calendars().insertCalendar(SavedCalendar("lan", "Saved calendar", url))
+                store.calendars().insertExcerpts(listOf(StoredExcerpt(calendarId="lan", month=10, day=1,
+                    body="Keep this.", citation=null, imageUrl=null)))
+                store.calendars().saveFeedState(CalendarFeedState("lan", 1,
+                    StoredFeedValidators(calendarResourceKey(url), "\"same\"", null)))
+                val served = java.util.concurrent.atomic.AtomicBoolean()
+                val listener = thread {
+                    try {
+                        server.accept().use { socket ->
+                            socket.discardRequestHeaders()
+                            socket.getOutputStream().write("HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n".toByteArray())
+                            served.set(true)
+                        }
+                    } catch (_: java.net.SocketTimeoutException) { }
+                }
+                val repo = CalendarRepository(context, store)
+                repo.refreshRemoteCalendars()
+                listener.join(3000)
+                assertTrue("cached calendar was revalidated", served.get())
+                assertEquals("127.0.0.1", repo.calendar("lan")?.privateOriginAddress)
+                assertEquals("Keep this.", repo.forDate("lan", 10, 1)?.body)
             }
-            val repo = CalendarRepository(context, store)
-            repo.refreshRemoteCalendars()
-            listener.join(3000)
-            assertTrue("cached calendar was revalidated", served.get())
-            assertEquals("127.0.0.1", repo.calendar("lan")?.privateOriginAddress)
-            assertEquals("Keep this.", repo.forDate("lan", 10, 1)?.body)
-            store.close()
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun markNetworkConnected(context: Context) {
-        val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
-        val wifi = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
-            android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_WIFI, 0, true,
-            android.net.NetworkInfo.State.CONNECTED,
-        )
-        org.robolectric.Shadows.shadowOf(manager).setActiveNetworkInfo(wifi)
-        assertNotNull(manager.activeNetwork)
+    private fun Socket.discardRequestHeaders() {
+        val input = getInputStream().bufferedReader()
+        while (!input.readLine().isNullOrEmpty()) {}
     }
 
     private fun serveCalendars(server: ServerSocket, vararg bodies: String): Thread {
@@ -306,8 +279,7 @@ class CalendarStorageSecurityTest {
         return thread {
             try {
                 for (body in bodies) server.accept().use { socket ->
-                    val headers = socket.getInputStream().bufferedReader()
-                    while (!headers.readLine().isNullOrEmpty()) { }
+                    socket.discardRequestHeaders()
                     val bytes = body.toByteArray()
                     val response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" +
                         "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"

@@ -2,6 +2,7 @@ package app.enduring
 
 import android.content.Context
 import androidx.paging.PagingSource
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -17,9 +18,6 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
 import androidx.room.Upsert
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "calendar")
@@ -44,10 +42,29 @@ data class SavedCalendar(
 internal data class CalendarFeedState(
     @PrimaryKey val calendarId: String,
     val version: Long?,
-    @Embedded val validators: CalendarValidators?,
+    @Embedded val validators: StoredFeedValidators?,
 )
 
-private val calendarRefreshFailureWindowMillis = TimeUnit.DAYS.toMillis(30)
+internal data class StoredFeedValidators(
+    @ColumnInfo(name = "resourceKey") val resourceKey: String,
+    @ColumnInfo(name = "etag") val etag: String?,
+    @ColumnInfo(name = "lastModified") val lastModified: String?,
+) {
+    fun forRequest() = CalendarValidators(resourceKey, etag, lastModified)
+}
+
+internal val SavedCalendar.savedRoute: CalendarRoute
+    get() = when (val address = privateOriginAddress) {
+        null -> CalendarRoute.VerifyPeer
+        "" -> CalendarRoute.PublicOnly
+        else -> CalendarRoute.SavedPeer(address)
+    }
+
+internal fun CalendarRoute.toStoredAddress(): String? = when (this) {
+    CalendarRoute.VerifyPeer -> null
+    CalendarRoute.PublicOnly -> ""
+    is CalendarRoute.SavedPeer -> address
+}
 
 @Entity(
     tableName = "calendar_refresh_failure",
@@ -63,26 +80,7 @@ internal data class CalendarRefreshFailure(
     val endpointKey: String,
     val firstFailureAtMillis: Long,
     val isPaused: Boolean,
-) {
-    fun blocksUpdates(url: String?): Boolean =
-        isPaused && url != null && endpointKey == calendarResourceKey(url)
-}
-
-internal fun nextRefreshFailure(
-    id: String,
-    endpointKey: String,
-    previous: CalendarRefreshFailure?,
-    failedAtMillis: Long,
-): CalendarRefreshFailure {
-    val matching = previous?.takeIf { it.endpointKey == endpointKey }
-    if (matching?.isPaused == true) return matching
-
-    val firstFailureAtMillis = matching?.firstFailureAtMillis ?: failedAtMillis
-    return CalendarRefreshFailure(
-        id, endpointKey, firstFailureAtMillis,
-        isPaused = failedAtMillis - firstFailureAtMillis >= calendarRefreshFailureWindowMillis,
-    )
-}
+)
 
 @Entity(
     tableName = "excerpt",
@@ -120,15 +118,24 @@ data class SearchHit(
 
 // Bound values inside SQLite so rows saved by older versions cannot exhaust a CursorWindow.
 // Only a complete URL is usable. Truncating one could send the request to a different resource.
-private const val displayContent = "substr(body,1,$MAX_EXCERPT_CHARS) AS body, " +
-    "substr(citation,1,$MAX_CITATION_CHARS) AS citation, " +
-    "CASE WHEN length(imageUrl) <= $MAX_URL_LENGTH AND instr(imageUrl,char(0)) = 0 THEN imageUrl END AS imageUrl"
+private const val DISPLAY_CONTENT = """
+    substr(body, 1, $MAX_EXCERPT_CHARS) AS body,
+    substr(citation, 1, $MAX_CITATION_CHARS) AS citation,
+    CASE
+        WHEN length(imageUrl) <= $MAX_URL_LENGTH AND instr(imageUrl, char(0)) = 0 THEN imageUrl
+    END AS imageUrl
+"""
 
-// SQLite substr stops at NUL. A forbidden control or an extra character keeps an invalid old row
-// distinct from any valid replacement without loading the full row into memory.
-private const val comparisonContent = "CASE WHEN instr(body,char(0)) OR instr(citation,char(0)) OR instr(imageUrl,char(0)) " +
-    "THEN char(3) ELSE substr(body,1,$MAX_EXCERPT_CHARS+1) END AS body, " +
-    "substr(citation,1,$MAX_CITATION_CHARS+1) AS citation, substr(imageUrl,1,$MAX_URL_LENGTH+1) AS imageUrl"
+// SQLite substr stops at NUL. Mark rows containing NUL and read one character past each limit
+// so invalid legacy rows remain distinguishable from valid entries.
+private const val COMPARISON_CONTENT = """
+    CASE
+        WHEN instr(body, char(0)) OR instr(citation, char(0)) OR instr(imageUrl, char(0)) THEN char(3)
+        ELSE substr(body, 1, $MAX_EXCERPT_CHARS + 1)
+    END AS body,
+    substr(citation, 1, $MAX_CITATION_CHARS + 1) AS citation,
+    substr(imageUrl, 1, $MAX_URL_LENGTH + 1) AS imageUrl
+"""
 
 @Dao
 internal interface CalendarDao {
@@ -141,8 +148,8 @@ internal interface CalendarDao {
     @Query("SELECT * FROM calendar WHERE id = :id")
     suspend fun calendar(id: String): SavedCalendar?
 
-    @Query("SELECT month, day, $comparisonContent FROM excerpt WHERE calendarId = :calendarId ORDER BY month, day")
-    suspend fun calendarEntries(calendarId: String): List<CalendarFeedEntry>
+    @Query("SELECT month, day, $COMPARISON_CONTENT FROM excerpt WHERE calendarId = :calendarId ORDER BY month, day")
+    suspend fun calendarEntries(calendarId: String): List<CalendarEntry>
 
     @Query("SELECT id FROM calendar WHERE url IS NOT NULL ORDER BY id")
     suspend fun remoteIds(): List<String>
@@ -183,17 +190,23 @@ internal interface CalendarDao {
     @Query("DELETE FROM excerpt WHERE calendarId = :calendarId")
     suspend fun deleteExcerpts(calendarId: String)
 
-    @Query("SELECT $displayContent FROM excerpt WHERE calendarId = :calendarId AND month = :month AND day = :day")
+    @Query("SELECT $DISPLAY_CONTENT FROM excerpt WHERE calendarId = :calendarId AND month = :month AND day = :day")
     fun observeExcerpt(calendarId: String, month: Int, day: Int): Flow<Excerpt?>
 
-    @Query("SELECT $displayContent FROM excerpt WHERE calendarId = :calendarId AND month = :month AND day = :day")
+    @Query("SELECT $DISPLAY_CONTENT FROM excerpt WHERE calendarId = :calendarId AND month = :month AND day = :day")
     suspend fun forDate(calendarId: String, month: Int, day: Int): Excerpt?
 
     @Query("""
         SELECT excerpt.id, calendarId, month, day,
-               CASE WHEN instr(excerpt.body, char(1)) OR instr(excerpt.body, char(2))
-                    THEN replace(replace(substr(excerpt.body, 1, 4096), char(1), '�'), char(2), '�')
-                    ELSE substr(snippet(excerpt_search, char(1), char(2), '…', -1, 22), 1, 4096)
+               CASE WHEN instr(excerpt.body, char($SEARCH_HIGHLIGHT_START)) OR instr(excerpt.body, char($SEARCH_HIGHLIGHT_END))
+                    THEN replace(
+                        replace(substr(excerpt.body, 1, 4096), char($SEARCH_HIGHLIGHT_START), '�'),
+                        char($SEARCH_HIGHLIGHT_END), '�'
+                    )
+                    ELSE substr(
+                        snippet(excerpt_search, char($SEARCH_HIGHLIGHT_START), char($SEARCH_HIGHLIGHT_END), '…', -1, 22),
+                        1, 4096
+                    )
                END AS excerpt
         FROM excerpt_search JOIN excerpt ON excerpt_search.rowid = excerpt.id
         JOIN calendar ON calendar.id = excerpt.calendarId
@@ -215,82 +228,8 @@ internal abstract class ExcerptStore : RoomDatabase() {
     abstract fun calendars(): CalendarDao
 
     companion object {
-        private val migrateFeedState = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("""
-                    CREATE TABLE calendar_feed_state (
-                        calendarId TEXT NOT NULL PRIMARY KEY,
-                        version INTEGER,
-                        resourceKey TEXT,
-                        etag TEXT,
-                        lastModified TEXT,
-                        FOREIGN KEY(calendarId) REFERENCES calendar(id) ON DELETE CASCADE
-                    )
-                """.trimIndent())
-            }
-        }
-
-        private val migrateRefreshFailures = object : Migration(2, 3) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("""
-                    CREATE TABLE calendar_refresh_failure (
-                        calendarId TEXT NOT NULL PRIMARY KEY,
-                        endpointKey TEXT NOT NULL,
-                        consecutiveFailures INTEGER NOT NULL,
-                        FOREIGN KEY(calendarId) REFERENCES calendar(id) ON DELETE CASCADE
-                    )
-                """.trimIndent())
-            }
-        }
-
-        private val migrateFailureWindow = object : Migration(3, 4) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE calendar_refresh_failure RENAME TO old_refresh_failure")
-                db.execSQL("""
-                    CREATE TABLE calendar_refresh_failure (
-                        calendarId TEXT NOT NULL PRIMARY KEY,
-                        endpointKey TEXT NOT NULL,
-                        firstFailureAtMillis INTEGER NOT NULL,
-                        isPaused INTEGER NOT NULL,
-                        FOREIGN KEY(calendarId) REFERENCES calendar(id) ON DELETE CASCADE
-                    )
-                """.trimIndent())
-                // Preserve pauses. Earlier failures have no timestamp from which to start the window.
-                db.execSQL("""
-                    INSERT INTO calendar_refresh_failure (calendarId, endpointKey, firstFailureAtMillis, isPaused)
-                    SELECT calendarId, endpointKey, 0, 1 FROM old_refresh_failure
-                    WHERE consecutiveFailures >= 3 AND calendarId != '$DEFAULT_CALENDAR_ID'
-                """.trimIndent())
-                db.execSQL("DROP TABLE old_refresh_failure")
-            }
-        }
-
-        private val migrateImages = object : Migration(4, 5) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE excerpt ADD COLUMN imageUrl TEXT")
-            }
-        }
-
-        private val migrateOriginAddress = object : Migration(5, 6) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE calendar ADD COLUMN privateOriginAddress TEXT")
-            }
-        }
-
-        private val migrateMindfulnessUrl = object : Migration(6, 7) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    "UPDATE calendar SET url = ? WHERE id = ? AND url IS NULL",
-                    arrayOf(MINDFULNESS_CALENDAR_URL, DEFAULT_CALENDAR_ID),
-                )
-            }
-        }
-
         fun open(context: Context): ExcerptStore = Room.databaseBuilder(
             context.applicationContext, ExcerptStore::class.java, "calendars.db",
-        ).addMigrations(
-            migrateFeedState, migrateRefreshFailures, migrateFailureWindow, migrateImages,
-            migrateOriginAddress, migrateMindfulnessUrl,
-        ).build()
+        ).addExcerptMigrations().build()
     }
 }

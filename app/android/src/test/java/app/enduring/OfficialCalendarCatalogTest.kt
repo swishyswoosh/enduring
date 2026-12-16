@@ -2,9 +2,6 @@ package app.enduring
 
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -51,8 +48,8 @@ class OfficialCalendarCatalogTest {
             "https://raw.githubusercontent.com/swishyswoosh/enduring/main/data/calendars/Mindfulness/Mindfulness.json",
             mindfulness.url,
         )
-        assertTrue(mindfulness.isSaved(listOf(SavedCalendar(DEFAULT_CALENDAR_ID, "My calendar", mindfulness.url))))
-        assertFalse(mindfulness.isSaved(listOf(SavedCalendar(DEFAULT_CALENDAR_ID, "Mindfulness", "https://example.org/other.json"))))
+        assertTrue(mindfulness.isSaved(listOf(SavedCalendar(BUNDLED_CALENDAR_ID, "My calendar", mindfulness.url))))
+        assertFalse(mindfulness.isSaved(listOf(SavedCalendar(BUNDLED_CALENDAR_ID, "Mindfulness", "https://example.org/other.json"))))
         assertFalse(mindfulness.isSaved(listOf(SavedCalendar("custom", "Mindfulness", "https://example.org/other.json"))))
         val alias = phoneHate.url.replace("/main/", "/refs/heads/main/")
         val oldUrl = phoneHate.url.replace("/enduring-calendars/", "/enduring/")
@@ -115,12 +112,6 @@ class OfficialCalendarCatalogTest {
                     """{"truncated":false,"tree":[{"path":"data/calendars/DailyWisdom/DailyWisdom.json","type":"blob","mode":"100644"}]}"""
                 }
             }
-            Response.Builder()
-                .request(request)
-                .protocol(Protocol.HTTP_1_1)
-                .code(200)
-                .message("OK")
-                .body(body.toResponseBody())
-                .build()
+            request.testResponse(200, "OK", body).build()
         }.build()
 }

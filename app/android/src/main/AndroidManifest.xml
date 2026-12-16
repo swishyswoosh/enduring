@@ -23,9 +23,12 @@
             </intent-filter>
         </activity>
         <activity android:name=".CalendarQrScannerActivity" android:exported="false" />
-        <activity android:name=".WidgetSpeechActivity" android:exported="false"
+        <activity android:name=".ExcerptSpeechActivity" android:exported="false"
             android:taskAffinity="" android:excludeFromRecents="true"
             android:theme="@style/Theme.Enduring.WidgetSpeech" />
+        <!-- Keep pending speech actions from widgets created by earlier versions valid. -->
+        <activity-alias android:name=".WidgetSpeechActivity" android:exported="false"
+            android:targetActivity=".ExcerptSpeechActivity" />
         <receiver android:name=".ExcerptWidgetReceiver" android:exported="false" android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

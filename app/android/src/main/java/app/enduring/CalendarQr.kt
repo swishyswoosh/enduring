@@ -11,7 +11,7 @@ internal data class CalendarQr(val url: String, val suggestedName: String)
 
 internal fun parseCalendarQr(payload: String): CalendarQr? {
     val url = try {
-        validateCalendarUrl(payload)
+        requireHttpUrl(payload)
     } catch (_: CalendarInputException) {
         return null
     }

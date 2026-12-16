@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.Enduring.WidgetSpeech">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+    <style name="Theme.Enduring" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FBF3E6</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FBF3E6</item>
+        <item name="android:navigationBarColor">#322016</item>
+        <item name="android:colorAccent">#85501E</item>
+    </style>
+</resources>

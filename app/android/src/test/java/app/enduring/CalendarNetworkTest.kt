@@ -47,7 +47,7 @@ class CalendarNetworkTest {
             }
         }).build()
         val result = runCatching {
-            downloadCalendar(validateCalendarUrl("http://calendar.example.org/feed"), client, privatePeer = "")
+            downloadCalendar(requireHttpUrl("http://calendar.example.org/feed"), client, route = CalendarRoute.PublicOnly)
         }
         assertTrue(result.exceptionOrNull() is CalendarInputException)
         assertEquals(0, calls.get())
@@ -73,11 +73,11 @@ class CalendarNetworkTest {
             val client = okhttp3.OkHttpClient.Builder().dns(object : Dns {
                 override fun lookup(hostname: String) = listOf(InetAddress.getByName(if (++lookups == 1) "127.0.0.1" else "127.0.0.2"))
             }).build()
-            val url = validateCalendarUrl("http://selfhosted.example.org:${server.localPort}/feed")
+            val url = requireHttpUrl("http://selfhosted.example.org:${server.localPort}/feed")
             val downloaded = downloadCalendar(url, client)
             listener.join(3000)
             assertEquals(listOf("/feed", "/next"), paths)
-            assertEquals("127.0.0.1", downloaded.connectedPrivatePeer)
+            assertEquals(CalendarRoute.SavedPeer("127.0.0.1"), downloaded.confirmedRoute)
             assertEquals(1, lookups)
         }
     }

@@ -16,7 +16,14 @@ internal fun hasValidatedInternet(context: Context): Boolean =
 private fun ConnectivityManager.hasValidatedInternet(): Boolean =
     getNetworkCapabilities(activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 
-internal fun validatedInternet(context: Context, onChange: (Boolean) -> Unit = {}): Flow<Boolean> {
+internal fun validatedInternet(context: Context): Flow<Boolean> =
+    validatedInternetEvents(context) {}
+
+internal suspend fun monitorValidatedInternet(context: Context, onChange: (Boolean) -> Unit) {
+    validatedInternetEvents(context, onChange).collect {}
+}
+
+private fun validatedInternetEvents(context: Context, onChange: (Boolean) -> Unit): Flow<Boolean> {
     val manager = context.getSystemService(ConnectivityManager::class.java) ?: return flowOf(false)
     return callbackFlow {
         fun publish(connected: Boolean) {

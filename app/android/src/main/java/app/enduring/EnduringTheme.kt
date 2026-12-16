@@ -1,5 +1,6 @@
 package app.enduring
 
+import android.view.Window
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -7,6 +8,41 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+
+enum class EnduringPalette(val label: String, val isDark: Boolean = false) {
+    System("Follow system"), Paper("Paper"), Sage("Sage"), Ink("Ink", true), Cobalt("Cobalt", true)
+}
+
+data class ThemeSelection(
+    val active: EnduringPalette,
+    val light: EnduringPalette,
+    val dark: EnduringPalette,
+) {
+    fun palette(systemDark: Boolean): EnduringPalette = when {
+        active != EnduringPalette.System -> active
+        systemDark -> dark
+        else -> light
+    }
+
+    fun withTheme(theme: EnduringPalette): ThemeSelection = when {
+        theme == EnduringPalette.System -> copy(active = theme)
+        theme.isDark -> copy(active = theme, dark = theme)
+        else -> copy(active = theme, light = theme)
+    }
+
+    companion object {
+        fun fromPreferences(active: String?, light: String?, dark: String?): ThemeSelection {
+            val selection = EnduringPalette.entries.firstOrNull { it.name == active } ?: EnduringPalette.System
+            val lightPalette = EnduringPalette.entries.firstOrNull {
+                it.name == light && it != EnduringPalette.System && !it.isDark
+            } ?: EnduringPalette.Paper
+            val darkPalette = EnduringPalette.entries.firstOrNull { it.name == dark && it.isDark }
+                ?: EnduringPalette.Ink
+            return ThemeSelection(selection, lightPalette, darkPalette).withTheme(selection)
+        }
+    }
+}
 
 internal data class ExcerptBackdropColors(val mask: Color, val text: Color)
 
@@ -50,10 +86,13 @@ fun themeColors(theme: EnduringPalette): ColorScheme = when (theme) {
     )
 }
 
+private fun themeFontFamily(theme: EnduringPalette): FontFamily =
+    if (theme == EnduringPalette.Sage) FontFamily.SansSerif else FontFamily.Serif
+
 @Composable
 fun passageTextStyle(theme: EnduringPalette, size: PassageTextSize): TextStyle =
     MaterialTheme.typography.bodyLarge.copy(
-        fontFamily = if (theme == EnduringPalette.Sage) FontFamily.SansSerif else FontFamily.Serif,
+        fontFamily = themeFontFamily(theme),
     ).withPassageTextSize(size)
 
 fun TextStyle.withPassageTextSize(size: PassageTextSize): TextStyle = copy(
@@ -63,7 +102,7 @@ fun TextStyle.withPassageTextSize(size: PassageTextSize): TextStyle = copy(
 
 @Composable
 fun EnduringTheme(theme: EnduringPalette, content: @Composable () -> Unit) {
-    val face = if (theme == EnduringPalette.Sage) FontFamily.SansSerif else FontFamily.Serif
+    val face = themeFontFamily(theme)
     MaterialTheme(
         colorScheme = themeColors(theme),
         typography = Typography(
@@ -73,4 +112,11 @@ fun EnduringTheme(theme: EnduringPalette, content: @Composable () -> Unit) {
         ),
         content = content,
     )
+}
+
+internal fun Window.applySystemBarIconAppearance(darkIcons: Boolean) {
+    WindowCompat.getInsetsController(this, decorView).apply {
+        isAppearanceLightStatusBars = darkIcons
+        isAppearanceLightNavigationBars = darkIcons
+    }
 }

@@ -10,7 +10,6 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.util.concurrent.TimeUnit
-import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -22,7 +21,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 internal object CalendarImages {
-    const val READER_MAX_DIMENSION = 1440
+    const val MAX_IMAGE_DIMENSION = 1440
     private const val CACHE_BYTES = 32L * 1024 * 1024
     @Volatile private var sharedLoader: CalendarImageLoader? = null
 
@@ -37,13 +36,6 @@ internal object CalendarImages {
     }
 }
 
-internal fun widgetImageLimit(displayWidthPx: Int, displayHeightPx: Int, sizeCount: Int): Int {
-    // A widget's RemoteViews can use six bytes per display pixel for bitmaps in all size variants.
-    // Keep room for both orientations and budget four bytes per pixel of each ARGB bitmap.
-    val pixelsPerSize = displayWidthPx.toDouble() * displayHeightPx * 6 / (4.0 * maxOf(2, sizeCount))
-    return sqrt(pixelsPerSize).toInt().coerceIn(1, CalendarImages.READER_MAX_DIMENSION)
-}
-
 internal class CalendarImageLoader(
     network: OkHttpClient,
     private val overallTimeoutMillis: Long = 12_000L,
@@ -53,7 +45,7 @@ internal class CalendarImageLoader(
     private val offline = CacheControl.Builder().onlyIfCached().maxStale(30, TimeUnit.DAYS).build()
 
     suspend fun load(url: String, maxDimension: Int): Bitmap? {
-        require(maxDimension in 1..CalendarImages.READER_MAX_DIMENSION)
+        require(maxDimension in 1..CalendarImages.MAX_IMAGE_DIMENSION)
         val initial = try {
             validateImageUrl(url)
         } catch (_: CalendarInputException) {
@@ -90,7 +82,7 @@ internal class CalendarImageLoader(
                     val body = response.body
                     when (response.code) {
                         301, 302, 303, 307, 308 -> {
-                            if (hop < 4) next = requirePublicHost(calendarRedirect(url, response.header("Location")))
+                            if (hop < 4) next = requirePublicHost(resolveHttpRedirect(url, response.header("Location")))
                             null
                         }
                         200 -> {

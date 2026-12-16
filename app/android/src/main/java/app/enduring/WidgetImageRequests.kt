@@ -16,7 +16,7 @@ import kotlinx.coroutines.sync.withLock
 
 internal data class WidgetImageKey(val revision: Long?, val url: String?, val maxDimension: Int)
 
-/** Exact-size variants share a single request owned by their Glance session. */
+/** Widget size variants can reuse a matching image request within the same Glance session. */
 internal class WidgetImageRequests<T : Any>(private val scope: CoroutineScope) {
     private data class Request<T>(
         val key: WidgetImageKey,

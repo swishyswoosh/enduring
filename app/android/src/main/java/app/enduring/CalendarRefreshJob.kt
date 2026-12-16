@@ -17,12 +17,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class CalendarRefreshJob : JobService() {
+    private class RunningRefresh(val parameters: JobParameters, val job: Job)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val running = mutableMapOf<Int, Pair<JobParameters, Job>>()
+    private val running = mutableMapOf<Int, RunningRefresh>()
 
     override fun onStartJob(params: JobParameters): Boolean {
         val id = params.jobId
-        running.remove(id)?.second?.cancel()
+        running.remove(id)?.job?.cancel()
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val repository = CalendarRepository.open(this@CalendarRefreshJob)
@@ -31,21 +33,21 @@ class CalendarRefreshJob : JobService() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // The next scheduled run can retry without discarding cached entries.
+                // Leave the retry to the periodic refresh and keep the saved excerpts available.
             } finally {
-                if (running[id]?.first === params) {
+                if (running[id]?.parameters === params) {
                     running.remove(id)
                     jobFinished(params, false)
                 }
             }
         }
-        running[id] = params to job
+        running[id] = RunningRefresh(params, job)
         job.start()
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        running.remove(params.jobId)?.second?.cancel()
+        running.remove(params.jobId)?.job?.cancel()
         return true
     }
 
@@ -56,7 +58,7 @@ class CalendarRefreshJob : JobService() {
     }
 
     companion object {
-        // Keep this away from the low IDs allocated incrementally by widget work.
+        // Use high JobScheduler IDs to reduce overlap with WorkManager's widget retry jobs.
         private const val DAILY_REFRESH_JOB_ID = 0x454e44
         private const val INITIAL_REFRESH_JOB_ID = 0x454e45
 

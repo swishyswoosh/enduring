@@ -7,7 +7,7 @@ internal fun speechChunks(text: String, limit: Int): List<String> {
         while (start < text.length) {
             var end = start + minOf(limit, text.length - start)
             if (end < text.length) {
-                // Prefer a word break without starting a separate utterance for a few characters.
+                // Look for a word break in the latter half to avoid very short chunks.
                 val minimumBreak = start + limit / 2
                 val breakAt = (end - 1 downTo minimumBreak).firstOrNull { text[it].isWhitespace() }
                 if (breakAt != null) {

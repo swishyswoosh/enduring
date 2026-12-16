@@ -135,7 +135,7 @@ class ExcerptDateSwipeTest {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 EnduringTheme(EnduringPalette.Paper) {
-                    ReaderScreen(repository, calendar, date.value, EnduringPalette.Paper, null, {}, { date.value = it })
+                    ExcerptScreen(repository, calendar, date.value, EnduringPalette.Paper, null, {}, { date.value = it })
                 }
             }
         }

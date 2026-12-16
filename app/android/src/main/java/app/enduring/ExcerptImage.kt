@@ -9,14 +9,14 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal suspend fun <T : Any> loadReaderImage(
+internal suspend fun <T : Any> loadExcerptImage(
     internet: Flow<Boolean>,
     resumed: Flow<Boolean>,
     load: suspend () -> T?,
     show: (T?) -> Unit,
 ) {
     var attempted = false
-    // A fresh subscription reads the default network again after backgrounding.
+    // Subscribe again on resume to pick up connectivity changes made in the background.
     resumed.distinctUntilChanged()
         .flatMapLatest { if (it) internet else flowOf(false) }
         .distinctUntilChanged()

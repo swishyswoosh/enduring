@@ -4,7 +4,6 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.URI
-import java.net.URISyntaxException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.security.MessageDigest
@@ -25,69 +24,26 @@ import okio.buffer
 
 class CalendarInputException internal constructor(message: String) : Exception(message)
 
-internal data class CalendarFeedEntry(
-    val month: Int,
-    val day: Int,
-    val body: String,
-    val citation: String?,
-    val imageUrl: String?,
-)
-
 internal data class CalendarFeed(
     val version: Long?,
-    val entries: List<CalendarFeedEntry>,
+    val entries: List<CalendarEntry>,
     val description: String? = null,
 ) {
-    fun entriesByDate(): List<CalendarFeedEntry> =
-        entries.sortedWith(compareBy(CalendarFeedEntry::month, CalendarFeedEntry::day))
+    fun entriesByDate(): List<CalendarEntry> =
+        entries.sortedWith(compareBy(CalendarEntry::month, CalendarEntry::day))
 }
 
 internal data class CalendarValidators(val resourceKey: String, val etag: String?, val lastModified: String?)
 
-internal data class DownloadedCalendar(
+internal data class CalendarFeedPayload(
     val feed: CalendarFeed,
     val validators: CalendarValidators?,
 )
 
-internal data class CalendarCheck(val calendar: DownloadedCalendar?, val connectedPrivatePeer: String = "")
-
-internal fun validateCalendarUrl(value: String, allowHttp: Boolean = true, allowFragment: Boolean = false): URI {
-    val url = try {
-        value.takeIf { it.length <= MAX_URL_LENGTH }?.let { URI(it.trim()) }
-    } catch (_: URISyntaxException) {
-        null
-    }
-    val permittedScheme = url?.scheme.equals("https", ignoreCase = true) ||
-        (allowHttp && url?.scheme.equals("http", ignoreCase = true))
-    if (url == null || !permittedScheme || url.host.isNullOrEmpty() ||
-        url.rawUserInfo != null || (!allowFragment && url.rawFragment != null) ||
-        url.toASCIIString().length > MAX_URL_LENGTH || (url.port != -1 && url.port !in 1..65535)
-    ) {
-        val schemes = if (allowHttp) "HTTP(S)" else "HTTPS"
-        throw CalendarInputException("Enter a valid $schemes URL without a fragment or a username and password.")
-    }
-    return url
-}
-
-internal fun calendarRedirect(current: URI, location: String?): URI {
-    val target = location?.trim()?.takeIf { it.isNotEmpty() }
-        ?: throw CalendarInputException("The calendar server returned an invalid redirect.")
-    try {
-        val resolved = if (target.startsWith('?')) {
-            current.toASCIIString().substringBefore('?') + target
-        } else {
-            current.resolve(target).toASCIIString()
-        }
-        return validateCalendarUrl(resolved, allowHttp = current.scheme.equals("http", ignoreCase = true))
-    } catch (_: IllegalArgumentException) {
-        throw CalendarInputException("The calendar server returned an invalid redirect.")
-    } catch (_: CalendarInputException) {
-        throw CalendarInputException("The calendar server redirected to a URL this feed cannot use.")
-    }
-}
+internal data class CalendarCheck(val payload: CalendarFeedPayload?, val confirmedRoute: CalendarRoute)
 
 private const val HTTP_TIMEOUT_MILLIS = 8_000
-private const val TOTAL_DOWNLOAD_MILLIS = 25_000L
+internal const val TOTAL_DOWNLOAD_MILLIS = 25_000L
 private const val MAX_REDIRECTS = 4
 
 private fun readCalendarBytes(stream: InputStream): ByteArray {
@@ -110,9 +66,9 @@ internal fun readCalendarText(stream: InputStream): String {
     }
 }
 
-// Request gzip explicitly so OkHttp leaves the wire bytes intact. Both compressed headers
-// and decompressed data must fit the feed budget, including responses without Content-Length.
-private fun Response.calendarText(): String {
+// Request gzip explicitly so OkHttp leaves the body compressed.
+// Bound the compressed and decompressed bodies even when Content-Length is absent.
+internal fun Response.calendarText(): String {
     if (body.contentLength() > MAX_FEED_BYTES) throw oversizedCalendar()
     val stream = body.byteStream()
     return when {
@@ -133,56 +89,21 @@ internal val feedClient = OkHttpClient.Builder()
     .readTimeout(HTTP_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
     .build()
 
-private val publicFeedClient = feedClient.forPublicDestinations()
+internal val publicFeedClient = feedClient.forPublicDestinations()
 
-// A 304 still confirms the peer of the selected origin, even though it carries no new calendar.
+// A 304 still lets a saved LAN calendar record its verified peer.
 internal suspend fun downloadCalendar(
     url: URI,
     client: OkHttpClient = feedClient,
     totalTimeoutMillis: Long = TOTAL_DOWNLOAD_MILLIS,
     validators: CalendarValidators? = null,
-    privatePeer: String? = null,
+    route: CalendarRoute = CalendarRoute.VerifyPeer,
 ): CalendarCheck {
     return withTimeoutOrNull(totalTimeoutMillis) {
-        val origin = CalendarOrigin(client, url, privatePeer)
-        val calendar = requestCalendar(url, origin.client, validators, redirectedClient = client)
-        CalendarCheck(calendar, origin.connectedPrivatePeer)
+        val origin = CalendarOrigin(client, url, route)
+        val payload = requestCalendar(url, origin.client, validators, redirectedClient = client)
+        CalendarCheck(payload, origin.confirmedRoute)
     } ?: throw CalendarInputException("The calendar download timed out.")
-}
-
-internal const val ENDURING_CATALOG_REPOSITORY_NAME = "swishyswoosh/enduring-calendars"
-private const val ENDURING_CATALOG_REPOSITORY_ID = 1486333407L
-private const val ENDURING_OWNER_ID = 5091566L
-private const val ENDURING_CATALOG_REPOSITORY = "https://api.github.com/repositories/$ENDURING_CATALOG_REPOSITORY_ID"
-
-internal suspend fun downloadOfficialCalendars(client: OkHttpClient = publicFeedClient): List<OfficialCalendar> {
-    return try {
-        withTimeoutOrNull(TOTAL_DOWNLOAD_MILLIS) {
-            val repository = requestEnduringJson(client, ENDURING_CATALOG_REPOSITORY)
-            if (!matchesRepository(repository, ENDURING_CATALOG_REPOSITORY_ID, ENDURING_OWNER_ID, ENDURING_CATALOG_REPOSITORY_NAME)) {
-                throw CalendarInputException("Couldn’t verify the Enduring calendar repository.")
-            }
-            parseOfficialCalendarTree(
-                requestEnduringJson(client, "$ENDURING_CATALOG_REPOSITORY/git/trees/main?recursive=1"),
-            )
-        } ?: throw CalendarInputException("The Enduring calendar list timed out.")
-    } catch (_: IOException) {
-        throw CalendarInputException("Couldn’t load Enduring calendars.")
-    }
-}
-
-private suspend fun requestEnduringJson(client: OkHttpClient, url: String): String {
-    val request = Request.Builder().url(url)
-        .cacheControl(CacheControl.FORCE_NETWORK)
-        .header("Accept", "application/vnd.github+json")
-        .header("Accept-Encoding", "gzip")
-        .build()
-    return client.newCall(request).readResponse { response ->
-        if (response.code != 200 || response.request.url != request.url) {
-            throw CalendarInputException("Couldn’t load Enduring calendars.")
-        }
-        response.calendarText()
-    }
 }
 
 private suspend fun requestCalendar(
@@ -190,50 +111,20 @@ private suspend fun requestCalendar(
     client: OkHttpClient,
     validators: CalendarValidators?,
     redirectedClient: OkHttpClient = client,
-): DownloadedCalendar? {
+): CalendarFeedPayload? {
     var destination = url
     var leftOrigin = false
     val restricted by lazy { if (redirectedClient === feedClient) publicFeedClient else redirectedClient.forPublicDestinations() }
     try {
         for (hop in 0..MAX_REDIRECTS) {
             val resourceKey = calendarResourceKey(destination.toASCIIString())
-            val request = Request.Builder().url(destination.toASCIIString())
-                .cacheControl(CacheControl.FORCE_NETWORK)
-                .header("Accept", "application/json, text/json;q=0.9, text/plain;q=0.8")
-                .header("Accept-Encoding", "gzip")
-                .apply {
-                    // A redirect can point to a different edition or release.
-                    if (validators?.resourceKey == resourceKey) {
-                        val etag = validEntityTag(validators.etag)
-                        val lastModified = validLastModified(validators.lastModified)
-                        if (etag != null) header("If-None-Match", etag)
-                        else if (lastModified != null) header("If-Modified-Since", lastModified)
-                    }
-                }.build()
+            val request = buildCalendarRequest(destination, resourceKey, validators)
             val transport = if (leftOrigin) restricted else client
-            val response = transport.newCall(request).readResponse { response ->
-                when (val status = response.code) {
-                    200 -> {
-                        DownloadResponse.Feed(DownloadedCalendar(
-                            parseCalendarFeed(response.calendarText()),
-                            response.validators(resourceKey),
-                        ))
-                    }
-                    304 -> {
-                        if (request.header("If-None-Match") == null && request.header("If-Modified-Since") == null) {
-                            throw CalendarInputException("The calendar server returned HTTP 304 without a matching local copy.")
-                        }
-                        DownloadResponse.Unchanged
-                    }
-                    301, 302, 303, 307, 308 -> {
-                        if (hop == MAX_REDIRECTS) throw CalendarInputException("The calendar server redirected too many times.")
-                        DownloadResponse.Redirect(calendarRedirect(destination, response.header("Location")))
-                    }
-                    else -> throw CalendarInputException("The calendar server returned HTTP $status.")
-                }
+            val response = transport.newCall(request).readResponse {
+                it.toDownloadResponse(request, destination, resourceKey, canRedirect = hop < MAX_REDIRECTS)
             }
             when (response) {
-                is DownloadResponse.Feed -> return response.calendar
+                is DownloadResponse.Feed -> return response.payload
                 DownloadResponse.Unchanged -> return null
                 is DownloadResponse.Redirect -> {
                     destination = response.destination
@@ -252,8 +143,49 @@ private suspend fun requestCalendar(
     throw CalendarInputException("Could not download the calendar.")
 }
 
+private fun buildCalendarRequest(
+    destination: URI,
+    resourceKey: String,
+    validators: CalendarValidators?,
+): Request = Request.Builder().url(destination.toASCIIString())
+    .cacheControl(CacheControl.FORCE_NETWORK)
+    .header("Accept", "application/json, text/json;q=0.9, text/plain;q=0.8")
+    .header("Accept-Encoding", "gzip")
+    .apply {
+        // Send validators only for the URL that supplied them.
+        if (validators?.resourceKey == resourceKey) {
+            val etag = validEntityTag(validators.etag)
+            val lastModified = validLastModified(validators.lastModified)
+            if (etag != null) header("If-None-Match", etag)
+            else if (lastModified != null) header("If-Modified-Since", lastModified)
+        }
+    }
+    .build()
+
+private fun Response.toDownloadResponse(
+    request: Request,
+    destination: URI,
+    resourceKey: String,
+    canRedirect: Boolean,
+): DownloadResponse = when (code) {
+    200 -> DownloadResponse.Feed(
+        CalendarFeedPayload(parseCalendarFeed(calendarText()), validators(resourceKey)),
+    )
+    304 -> {
+        if (request.header("If-None-Match") == null && request.header("If-Modified-Since") == null) {
+            throw CalendarInputException("The calendar server returned HTTP 304 without a matching local copy.")
+        }
+        DownloadResponse.Unchanged
+    }
+    301, 302, 303, 307, 308 -> {
+        if (!canRedirect) throw CalendarInputException("The calendar server redirected too many times.")
+        DownloadResponse.Redirect(resolveHttpRedirect(destination, header("Location")))
+    }
+    else -> throw CalendarInputException("The calendar server returned HTTP $code.")
+}
+
 private sealed interface DownloadResponse {
-    data class Feed(val calendar: DownloadedCalendar) : DownloadResponse
+    data class Feed(val payload: CalendarFeedPayload) : DownloadResponse
     data object Unchanged : DownloadResponse
     data class Redirect(val destination: URI) : DownloadResponse
 }
@@ -271,7 +203,7 @@ private fun Response.validators(resourceKey: String): CalendarValidators? {
     return if (etag == null && lastModified == null) null else CalendarValidators(resourceKey, etag, lastModified)
 }
 
-// Scope validators to the exact response URL without saving redirect URLs or their tokens.
+// Hash the exact response URL to scope validators and keep query tokens out of storage.
 internal fun calendarResourceKey(url: String): String =
     MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }

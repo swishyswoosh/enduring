@@ -1,12 +1,15 @@
 package app.enduring
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -25,20 +28,31 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import java.util.concurrent.Executors
 
-internal const val SCANNED_CALENDAR_URL = "app.enduring.SCANNED_CALENDAR_URL"
+private const val SCANNED_CALENDAR_URL = "app.enduring.SCANNED_CALENDAR_URL"
+
+internal class ScanCalendarQr : ActivityResultContract<Unit, CalendarQr?>() {
+    override fun createIntent(context: Context, input: Unit): Intent =
+        Intent(context, CalendarQrScannerActivity::class.java)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): CalendarQr? {
+        if (resultCode != Activity.RESULT_OK) return null
+        return intent?.getStringExtra(SCANNED_CALENDAR_URL)?.let(::parseCalendarQr)
+    }
+}
 
 class CalendarQrScannerActivity : ComponentActivity() {
     private val cameraThread = Executors.newSingleThreadExecutor()
@@ -51,7 +65,6 @@ class CalendarQrScannerActivity : ComponentActivity() {
         cameraAllowed = it
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -61,50 +74,16 @@ class CalendarQrScannerActivity : ComponentActivity() {
         setContent {
             val theme = preferences.themeSelection.palette(isSystemInDarkTheme())
             SideEffect {
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !theme.isDark
-                    isAppearanceLightNavigationBars = !theme.isDark
-                }
+                window.applySystemBarIconAppearance(darkIcons = !theme.isDark)
             }
             EnduringTheme(theme) {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text("Scan QR code") },
-                            navigationIcon = {
-                                IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                                }
-                            },
-                        )
-                    },
-                    bottomBar = {
-                        if (invalidCode && !cameraUnavailable) {
-                            Text("Scan a QR code containing an HTTP(S) calendar URL.", Modifier.padding(16.dp))
-                        }
-                    },
-                ) { padding ->
-                    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                        if (cameraAllowed && !cameraUnavailable) {
-                            AndroidView(
-                                factory = { context ->
-                                    PreviewView(context).apply {
-                                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                                        startCamera(this)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            val message = if (cameraUnavailable) {
-                                "The camera is unavailable."
-                            } else {
-                                "Allow camera access to scan a QR code."
-                            }
-                            Text(message, Modifier.padding(24.dp), textAlign = TextAlign.Center)
-                        }
-                    }
-                }
+                CalendarQrScannerScreen(
+                    cameraAllowed = cameraAllowed,
+                    cameraUnavailable = cameraUnavailable,
+                    invalidCode = invalidCode,
+                    close = ::finish,
+                    startPreview = ::startCamera,
+                )
             }
         }
         if (!cameraAllowed && savedInstanceState == null) requestCamera.launch(Manifest.permission.CAMERA)
@@ -169,5 +148,54 @@ class CalendarQrScannerActivity : ComponentActivity() {
         analysis?.clearAnalyzer()
         cameraThread.shutdown()
         super.onDestroy()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarQrScannerScreen(
+    cameraAllowed: Boolean,
+    cameraUnavailable: Boolean,
+    invalidCode: Boolean,
+    close: () -> Unit,
+    startPreview: (PreviewView) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.scan_qr_code)) },
+                navigationIcon = {
+                    IconButton(onClick = close) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (invalidCode && !cameraUnavailable) {
+                Text("Scan a QR code containing an HTTP(S) calendar URL.", Modifier.padding(16.dp))
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            if (cameraAllowed && !cameraUnavailable) {
+                AndroidView(
+                    factory = { context ->
+                        PreviewView(context).apply {
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            startPreview(this)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                val message = if (cameraUnavailable) {
+                    "The camera is unavailable."
+                } else {
+                    "Allow camera access to scan a QR code."
+                }
+                Text(message, Modifier.padding(24.dp), textAlign = TextAlign.Center)
+            }
+        }
     }
 }

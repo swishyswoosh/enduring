@@ -36,23 +36,38 @@ private fun publicAddress(address: InetAddress): Boolean {
     if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
         address.isSiteLocalAddress || address.isMulticastAddress) return false
     val bytes = address.address
-    val first = bytes[0].toInt() and 255
-    val second = bytes[1].toInt() and 255
-    val third = bytes[2].toInt() and 255
-    if (bytes.size == 4) {
-        return first != 0 && first < 224 &&
-            !(first == 100 && second in 64..127) &&
-            !(first == 192 && (second == 0 && (third == 0 || third == 2) || second == 88 && third == 99)) &&
-            !(first == 198 && (second in 18..19 || second == 51 && third == 100)) &&
-            !(first == 203 && second == 0 && third == 113)
-    }
-    // Global unicast, excluding transition tunnels, documentation and protocol assignments.
-    val fourth = bytes[3].toInt() and 255
+    return if (bytes.size == 4) isPublicIpv4(bytes) else isPublicIpv6(bytes)
+}
+
+private fun isPublicIpv4(bytes: ByteArray): Boolean {
+    val first = bytes[0].toInt() and 0xff
+    val second = bytes[1].toInt() and 0xff
+    val third = bytes[2].toInt() and 0xff
+    val sharedAddressSpace = first == 100 && second in 64..127
+    val protocolAssignments = first == 192 && second == 0 && third == 0
+    val relayAnycast = first == 192 && second == 88 && third == 99
+    val benchmarkNetwork = first == 198 && second in 18..19
+    val documentationNetwork =
+        (first == 192 && second == 0 && third == 2) ||
+            (first == 198 && second == 51 && third == 100) ||
+            (first == 203 && second == 0 && third == 113)
+    return first != 0 && first < 224 &&
+        !sharedAddressSpace && !protocolAssignments && !relayAnycast && !benchmarkNetwork && !documentationNetwork
+}
+
+private fun isPublicIpv6(bytes: ByteArray): Boolean {
+    val first = bytes[0].toInt() and 0xff
+    val second = bytes[1].toInt() and 0xff
+    val third = bytes[2].toInt() and 0xff
+    val fourth = bytes[3].toInt() and 0xff
     val isIsatap = (bytes[8].toInt() and 0xfd) == 0 && bytes[9].toInt() == 0 &&
         bytes[10].toInt() == 0x5e && bytes[11].toInt() == -2
-    return first in 0x20..0x3f && !isIsatap &&
-        !(first == 0x20 && (second == 2 || second == 1 && (third < 2 || third == 0xd && fourth == 0xb8))) &&
-        !(first == 0x3f && second == 0xff && third < 0x10)
+    val sixToFour = first == 0x20 && second == 2
+    val protocolAssignments = first == 0x20 && second == 1 && third < 2
+    val documentationNetwork =
+        (first == 0x20 && second == 1 && third == 0xd && fourth == 0xb8) ||
+            (first == 0x3f && second == 0xff && third < 0x10)
+    return first in 0x20..0x3f && !isIsatap && !sixToFour && !protocolAssignments && !documentationNetwork
 }
 
 private fun publicHost(hostname: String, accepts: (InetAddress) -> Boolean): Boolean {
@@ -66,12 +81,17 @@ internal fun requirePublicHost(uri: URI): URI {
     return uri
 }
 
-internal fun validateImageUrl(value: String): URI = requirePublicHost(validateCalendarUrl(value))
+internal fun validateImageUrl(value: String): URI = requirePublicHost(requireHttpUrl(value))
 
-// Existing private LAN URLs remain usable on upgrade. An owner can save a split-DNS name
-// again to authorize its current private peer. A public name never silently gains LAN access.
-internal fun savedOriginAddress(uri: URI, stored: String?): String? =
-    stored ?: if (publicHost(uri.host, ::publicAddress)) "" else null
+internal sealed interface CalendarRoute {
+    data object VerifyPeer : CalendarRoute
+    data object PublicOnly : CalendarRoute
+    data class SavedPeer(val address: String) : CalendarRoute
+}
+
+// Legacy public feeds stay on public routes. Legacy LAN feeds can verify a peer on refresh.
+internal fun savedCalendarRoute(uri: URI, stored: CalendarRoute): CalendarRoute =
+    if (stored == CalendarRoute.VerifyPeer && publicHost(uri.host, ::publicAddress)) CalendarRoute.PublicOnly else stored
 
 private fun OkHttpClient.directRouteSelected(uri: URI): Boolean {
     val configured = proxy ?: proxySelector.select(uri)?.firstOrNull()
@@ -92,7 +112,7 @@ internal fun onLink(peer: InetAddress, local: InetAddress, prefixBits: Int): Boo
 
 private fun onLocalNetwork(address: InetAddress): Boolean {
     if (NetworkInterface.getByInetAddress(address) != null) return true
-    // A home router or neighbor can have a globally scoped address on the phone's own subnet.
+    // A globally scoped address can still be on a directly connected subnet.
     val interfaces = NetworkInterface.getNetworkInterfaces() ?: throw blockedRoute()
     return interfaces.asSequence().any { network ->
         network.interfaceAddresses.any { onLink(address, it.address ?: throw blockedRoute(), it.networkPrefixLength.toInt()) }
@@ -124,7 +144,7 @@ internal fun OkHttpClient.forPublicDestinations(): OkHttpClient {
         .proxy(Proxy.NO_PROXY) // A proxy could resolve the destination independently of the checked addresses.
         .dns(routing)
         .addInterceptor { chain ->
-            // OkHttp bypasses DNS for numeric URLs, including globally scoped IPs assigned to the phone.
+            // IP literals bypass OkHttp's DNS lookup, so check them in the interceptor.
             val request = chain.request()
             if (!request.cacheControl.onlyIfCached && !network.directRouteSelected(request.url.toUri())) throw blockedRoute()
             routing.checkHost(request.url.host)
@@ -135,23 +155,23 @@ internal fun OkHttpClient.forPublicDestinations(): OkHttpClient {
         .build()
 }
 
-// A user-entered feed can be hosted on a LAN. Keep the origin's DNS answers for this download,
-// and remember the actual private peer only after a successful import. Subresources never inherit it.
+// Reuse the origin's DNS answers for one feed download. The caller saves the connected LAN address
+// after a successful check. Cross-origin redirects and images use separate route checks.
 internal class CalendarOrigin(
     network: OkHttpClient,
     uri: URI,
-    private val privatePeer: String?,
+    private val route: CalendarRoute,
 ) {
     private val host = uri.host.hostName()
-    var connectedPrivatePeer = ""
+    var confirmedRoute: CalendarRoute = CalendarRoute.PublicOnly
         private set
 
     private fun candidates(addresses: List<InetAddress>): List<InetAddress> {
         val public = addresses.filter { publicAddress(it) && !onLocalNetwork(it) }
-        val allowed = when (privatePeer) {
-            "" -> public
-            null -> public.ifEmpty { addresses }
-            else -> addresses.filter { it.hostAddress == privatePeer }
+        val allowed = when (route) {
+            CalendarRoute.PublicOnly -> public
+            CalendarRoute.VerifyPeer -> public.ifEmpty { addresses }
+            is CalendarRoute.SavedPeer -> addresses.filter { it.hostAddress == route.address }
         }
         if (allowed.isEmpty()) throw blockedRoute()
         return allowed
@@ -177,7 +197,8 @@ internal class CalendarOrigin(
             val route = checkNotNull(chain.connection()).route()
             val peer = route.socketAddress.address
             if (route.proxy.type() == Proxy.Type.DIRECT && (!publicAddress(peer) || onLocalNetwork(peer))) {
-                connectedPrivatePeer = peer.hostAddress.orEmpty()
+                confirmedRoute = peer.hostAddress?.takeIf { it.isNotEmpty() }?.let { CalendarRoute.SavedPeer(it) }
+                    ?: CalendarRoute.PublicOnly
             }
             chain.proceed(chain.request())
         }.build()

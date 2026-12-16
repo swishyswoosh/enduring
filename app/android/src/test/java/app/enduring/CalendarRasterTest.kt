@@ -50,16 +50,31 @@ class CalendarRasterTest {
         assertNull(prepareCalendarRaster(signature + huge + pixels(32) + end))
     }
 
-    // Frame and scan headers, before handing any compressed pixels to the platform codec.
+    // Build JPEG frame and scan headers without compressed pixels.
     private fun jpegHeader(frame: Int, scans: List<List<Int>>): ByteArray = ByteArrayOutputStream().use { bytes ->
         DataOutputStream(bytes).use { out ->
             out.writeShort(0xffd8)
-            out.writeShort(0xff00 or frame); out.writeShort(17)
-            out.writeByte(8); out.writeShort(4096); out.writeShort(4096); out.writeByte(3)
-            for (id in 1..3) { out.writeByte(id); out.writeByte(0x11); out.writeByte(0) }
+            val dimension = 4096
+            val frameComponentCount = 3
+            out.writeShort(0xff00 or frame)
+            out.writeShort(17)
+            out.writeByte(8)
+            out.writeShort(dimension)
+            out.writeShort(dimension)
+            out.writeByte(frameComponentCount)
+            for (id in 1..frameComponentCount) {
+                out.writeByte(id)
+                out.writeByte(0x11)
+                out.writeByte(0)
+            }
             for (components in scans) {
-                out.writeShort(0xffda); out.writeShort(6 + 2 * components.size); out.writeByte(components.size)
-                for (id in components) { out.writeByte(id); out.writeByte(0) }
+                out.writeShort(0xffda)
+                out.writeShort(6 + 2 * components.size)
+                out.writeByte(components.size)
+                for (id in components) {
+                    out.writeByte(id)
+                    out.writeByte(0)
+                }
                 out.write(byteArrayOf(0, 63, 0))
             }
             out.writeShort(0xffd9)

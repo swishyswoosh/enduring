@@ -14,14 +14,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class ReaderImageTest {
+class ExcerptImageTest {
     @Test fun reconnectingRetriesTheFailedImageOnce() = runBlocking {
         val internet = MutableStateFlow(false)
         val resumed = MutableStateFlow(true)
         val results = Channel<String?>(Channel.UNLIMITED)
         var attempts = 0
-        val reader = launch {
-            loadReaderImage(internet, resumed, load = {
+        val imageLoad = launch {
+            loadExcerptImage(internet, resumed, load = {
                 if (++attempts == 1) null else "image"
             }, show = { results.trySend(it).getOrThrow() })
         }
@@ -29,10 +29,10 @@ class ReaderImageTest {
             assertNull(withTimeout(1000) { results.receive() })
             internet.value = true
             assertEquals("image", withTimeout(1000) { results.receive() })
-            withTimeout(1000) { reader.join() }
+            withTimeout(1000) { imageLoad.join() }
             assertEquals(2, attempts)
         } finally {
-            reader.cancelAndJoin()
+            imageLoad.cancelAndJoin()
         }
     }
 
@@ -45,8 +45,8 @@ class ReaderImageTest {
         val resumed = MutableStateFlow(true)
         val results = Channel<Int>(Channel.UNLIMITED)
         var attempts = 0
-        val reader = launch {
-            loadReaderImage(internet, resumed, load = {
+        val imageLoad = launch {
+            loadExcerptImage(internet, resumed, load = {
                 if (++attempts == 1) null else "image"
             }, show = { results.trySend(attempts).getOrThrow() })
         }
@@ -57,9 +57,9 @@ class ReaderImageTest {
             assertNull(withTimeoutOrNull(100) { results.receive() })
             resumed.value = true
             assertEquals(2, withTimeout(1000) { results.receive() })
-            withTimeout(1000) { reader.join() }
+            withTimeout(1000) { imageLoad.join() }
         } finally {
-            reader.cancelAndJoin()
+            imageLoad.cancelAndJoin()
         }
     }
 
@@ -70,8 +70,8 @@ class ReaderImageTest {
         val finishInitial = CompletableDeferred<Unit>()
         val results = Channel<String?>(Channel.UNLIMITED)
         var attempts = 0
-        val reader = launch {
-            loadReaderImage(internet, resumed, load = {
+        val imageLoad = launch {
+            loadExcerptImage(internet, resumed, load = {
                 if (++attempts == 1) {
                     started.complete(Unit)
                     finishInitial.await()
@@ -85,10 +85,10 @@ class ReaderImageTest {
             finishInitial.complete(Unit)
             assertNull(withTimeout(1000) { results.receive() })
             assertEquals("image", withTimeout(1000) { results.receive() })
-            withTimeout(1000) { reader.join() }
+            withTimeout(1000) { imageLoad.join() }
             assertEquals(2, attempts)
         } finally {
-            reader.cancelAndJoin()
+            imageLoad.cancelAndJoin()
         }
     }
 
@@ -97,8 +97,8 @@ class ReaderImageTest {
         val resumed = MutableStateFlow(true)
         val results = Channel<Int>(Channel.UNLIMITED)
         var attempts = 0
-        val reader = launch {
-            loadReaderImage<String>(internet, resumed, load = {
+        val imageLoad = launch {
+            loadExcerptImage<String>(internet, resumed, load = {
                 attempts++
                 null
             }, show = { results.trySend(attempts).getOrThrow() })
@@ -107,10 +107,10 @@ class ReaderImageTest {
             assertEquals(1, withTimeout(1000) { results.receive() })
             internet.value = true
             assertEquals(2, withTimeout(1000) { results.receive() })
-            withTimeout(1000) { reader.join() }
+            withTimeout(1000) { imageLoad.join() }
             assertEquals(2, attempts)
         } finally {
-            reader.cancelAndJoin()
+            imageLoad.cancelAndJoin()
         }
     }
 }

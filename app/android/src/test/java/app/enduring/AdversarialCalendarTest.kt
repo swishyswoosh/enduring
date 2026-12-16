@@ -76,7 +76,7 @@ class AdversarialCalendarTest {
                     .header("Location", "http://127.0.0.1:${destination.localPort}/private").build()
             }.build()
             try {
-                val error = runCatching { downloadCalendar(validateCalendarUrl("http://calendar.example.org/feed"), client) }.exceptionOrNull()
+                val error = runCatching { downloadCalendar(requireHttpUrl("http://calendar.example.org/feed"), client) }.exceptionOrNull()
                 listener.join(2000)
                 assertFalse("calendar redirected an automatic GET to a local service", requestSeen.get())
                 assertTrue(error is CalendarInputException)
@@ -107,7 +107,7 @@ class AdversarialCalendarTest {
                 Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                     .header("Content-Encoding", "gzip").body(bytes.toResponseBody()).build()
             }.build()
-            return downloadCalendar(validateCalendarUrl("https://calendar.example.org/feed"), client).calendar?.feed
+            return downloadCalendar(requireHttpUrl("https://calendar.example.org/feed"), client).payload?.feed
         }
         assertEquals("A quote.", download(gzip("""[{"month":1,"day":2,"excerpt":"A quote."}]"""))?.entries?.single()?.body)
         val expanded = gzip(" ".repeat(2 * 1024 * 1024) + "[]")

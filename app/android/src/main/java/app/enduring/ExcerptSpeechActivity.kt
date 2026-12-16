@@ -1,5 +1,7 @@
 package app.enduring
 
+import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.os.Bundle
 import android.os.Handler
@@ -23,7 +25,10 @@ import java.time.format.DateTimeParseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-class WidgetSpeechActivity : ComponentActivity() {
+internal const val EXTRA_EXCERPT_CALENDAR = "excerpt_calendar"
+internal const val EXTRA_EXCERPT_DATE = "excerpt_date"
+
+class ExcerptSpeechActivity : ComponentActivity() {
     private var engine: TextToSpeech? = null
     private var state by mutableStateOf(SpeechState.Starting)
     private val main = Handler(Looper.getMainLooper())
@@ -36,7 +41,7 @@ class WidgetSpeechActivity : ComponentActivity() {
                 val active = state == SpeechState.Starting || state == SpeechState.Speaking
                 AlertDialog(
                     onDismissRequest = ::finish,
-                    title = { Text(stringResource(R.string.widget_read_aloud)) },
+                    title = { Text(stringResource(R.string.read_aloud)) },
                     text = { Text(stringResource(state.message)) },
                     confirmButton = {
                         TextButton(onClick = ::finish) {
@@ -55,8 +60,8 @@ class WidgetSpeechActivity : ComponentActivity() {
             }
             val chunks = speechChunks(excerpt.trim(), TextToSpeech.getMaxSpeechInputLength())
                 .filterNot(String::isBlank)
-            engine = TextToSpeech(this@WidgetSpeechActivity) { status ->
-                // Initialization can fail before the constructor returns.
+            engine = TextToSpeech(this@ExcerptSpeechActivity) { status ->
+                // Post the callback because initialization can fail before engine is assigned.
                 whileOpen {
                     val ready = engine
                     if (status == TextToSpeech.SUCCESS && ready != null) {
@@ -71,8 +76,8 @@ class WidgetSpeechActivity : ComponentActivity() {
 
     private suspend fun loadExcerpt(): String? {
         intent.getStringExtra(ExcerptText)?.let { return it }
-        val id = intent.getStringExtra(ExcerptWidget.CalendarExtra) ?: return null
-        val dateText = intent.getStringExtra(ExcerptWidget.DateExtra) ?: return null
+        val id = intent.getStringExtra(EXTRA_EXCERPT_CALENDAR) ?: return null
+        val dateText = intent.getStringExtra(EXTRA_EXCERPT_DATE) ?: return null
         return try {
             val date = LocalDate.parse(dateText)
             CalendarRepository.open(this).forDate(id, date.monthValue, date.dayOfMonth)?.body
@@ -143,6 +148,11 @@ class WidgetSpeechActivity : ComponentActivity() {
     }
 
     companion object {
-        const val ExcerptText = "excerpt_text"
+        private const val ExcerptText = "excerpt_text"
+
+        internal fun intent(context: Context, calendarId: String, date: LocalDate): Intent =
+            Intent(context, ExcerptSpeechActivity::class.java)
+                .putExtra(EXTRA_EXCERPT_CALENDAR, calendarId)
+                .putExtra(EXTRA_EXCERPT_DATE, date.toString())
     }
 }

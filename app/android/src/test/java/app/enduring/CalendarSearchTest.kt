@@ -19,8 +19,7 @@ import org.robolectric.annotation.Config
 class CalendarSearchTest {
     @Test fun commonPrefixStartsWithOnePageOfHighlightedResults() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
-        val store = ExcerptStore.open(context)
-        try {
+        withTestExcerptStore(context) { store ->
             val dao = store.calendars()
             insertResults(dao)
             val repo = CalendarRepository(context, store)
@@ -36,15 +35,12 @@ class CalendarSearchTest {
             val filtered = repo.observeSearch("gar", "b").asSnapshot { scrollTo(44) }
             assertEquals(45, filtered.size)
             assertTrue(filtered.all { it.calendarId == "b" })
-        } finally {
-            store.close()
         }
     }
 
     @Test fun changingStoredExcerptsInvalidatesAnOpenSearch() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
-        val store = ExcerptStore.open(context)
-        try {
+        withTestExcerptStore(context) { store ->
             val dao = store.calendars()
             insertResults(dao)
             val source = dao.search(keywordQuery("gar"), null)
@@ -58,8 +54,6 @@ class CalendarSearchTest {
             val refreshed = repo.observeSearch("gar", null).asSnapshot { scrollTo(44) }
             assertEquals(45, refreshed.size)
             assertTrue(refreshed.all { it.calendarId == "b" })
-        } finally {
-            store.close()
         }
     }
 

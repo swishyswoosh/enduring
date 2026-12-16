@@ -51,7 +51,7 @@ class CalendarImageSecurityTest {
         }
     }
 
-    @Test fun readerAndWidgetCannotContactAServiceOnThePhone() = runBlocking {
+    @Test fun excerptAndWidgetCannotContactAServiceOnThePhone() = runBlocking {
         ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
             val hit = AtomicBoolean(false)
             val picture = png(2, 3)
@@ -70,7 +70,7 @@ class CalendarImageSecurityTest {
             val url = "http://127.0.0.1:${server.localPort}/image.png"
             try {
                 val widgetLimit = widgetImageLimit(1080, 2400, sizeCount = 2)
-                for (size in listOf(CalendarImages.READER_MAX_DIMENSION, widgetLimit)) {
+                for (size in listOf(CalendarImages.MAX_IMAGE_DIMENSION, widgetLimit)) {
                     assertNull(CalendarImages.load(context, url, size))
                 }
                 assertFalse(hit.get())

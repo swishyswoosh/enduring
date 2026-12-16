@@ -8,11 +8,17 @@ internal data class CitationPart(
     val url: String? = null,
 )
 
-// Citations support inline Markdown. Everything outside this subset remains literal text.
+private const val LINK_LABEL = """(?<label>[^\[\]\r\n]+)"""
+private const val LINK_DESTINATION = """(?<destination><[^<>\s]+>|(?:[^()\s]++|\([^()\s]*+\))++)"""
+private const val LINK_TITLE = """(?:[ \t]+(?:"[^"\r\n]*"|'[^'\r\n]*'|\([^()\r\n]*\)))?"""
+private const val LINK_TOKEN = """(?<link>(?<image>!)?\[$LINK_LABEL\]\($LINK_DESTINATION$LINK_TITLE[ \t]*\))"""
+
+// Parse inline formatting and links, keeping unsupported syntax as literal text.
+// Markdown images render as citation labels.
 private val citationToken = Regex(
     """(?<escape>\\[!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])""" +
         """|(?<code>`[^`\r\n]+`)""" +
-        """|(?<link>(?<image>!)?\[(?<label>[^\[\]\r\n]+)\]\((?<destination><[^<>\s]+>|(?:[^()\s]++|\([^()\s]*+\))++)(?:[ \t]+(?:"[^"\r\n]*"|'[^'\r\n]*'|\([^()\r\n]*\)))?[ \t]*\))""" +
+        """|$LINK_TOKEN""" +
         """|(?<auto><(?<address>https?://[^<>\s]+)>)""" +
         """|(?<emphasis>(?<marks>\*{1,3}|(?<![\p{L}\p{N}])_{1,3})(?<emphasized>[^*_\r\n]+?)\k<marks>)""",
     RegexOption.IGNORE_CASE,
@@ -56,7 +62,7 @@ internal fun citationParts(markdown: String): List<CitationPart> = buildList {
 }
 
 private fun citationWebUrl(value: String): String? = try {
-    requirePublicHost(validateCalendarUrl(value, allowFragment = true)).toASCIIString()
+    requirePublicHost(requireHttpUrl(value, allowFragment = true)).toASCIIString()
 } catch (_: CalendarInputException) {
     null
 }
