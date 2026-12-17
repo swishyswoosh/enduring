@@ -30,6 +30,7 @@ class WidgetExcerptFitTest {
 
         assertEquals(12, compact.fontSizeSp)
         assertTrue(compact.fits)
+        assertEquals(0, compact.remainingHeightPx)
         assertEquals(15, larger.fontSizeSp)
         assertTrue(larger.fits)
     }
@@ -50,6 +51,11 @@ class WidgetExcerptFitTest {
 
         assertEquals(15, result.fontSizeSp)
         assertTrue(result.fits)
+        assertEquals(0, result.remainingHeightPx)
+
+        val extraSpace = TextView(context).fitWidgetExcerpt(preview, widthPx, viewport + 24, 15, continuation)
+        assertEquals(15, extraSpace.fontSizeSp)
+        assertEquals(24, extraSpace.remainingHeightPx)
     }
 
     private fun height(text: String, textSizeSp: Int, font: Typeface = Typeface.SERIF): Int {

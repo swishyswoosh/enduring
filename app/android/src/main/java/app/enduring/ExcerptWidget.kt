@@ -83,7 +83,7 @@ class ExcerptWidget : GlanceAppWidget() {
                     val lightBackdrop = excerptBackdropColors(lightTheme)
                     val darkBackdrop = excerptBackdropColors(darkTheme)
                     val backdropColors = WidgetBackdropColors(
-                        ColorProvider(day = lightBackdrop.mask, night = darkBackdrop.mask),
+                        ColorProvider(day = lightBackdrop.mask.copy(alpha = 1f), night = darkBackdrop.mask.copy(alpha = 1f)),
                         ColorProvider(day = lightBackdrop.text, night = darkBackdrop.text),
                     )
                     WidgetExcerptCard(current, picture, colors, backdropColors)

@@ -1,3 +1,4 @@
 <resources>
     <color name="launcher_icon_background">#254945</color>
+    <color name="widget_mask_light">#61FFFFFF</color>
 </resources>
